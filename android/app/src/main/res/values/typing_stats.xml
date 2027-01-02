@@ -129,4 +129,12 @@
     <string name="stats_habit_threshold">Threshold reached (session)</string>
     <string name="stats_habit_retracted">Previously counted retractions (session)</string>
     <string name="stats_habit_fix_recorded">Manual fixes recorded (session)</string>
+    <string name="stats_dictionary_phases">Dictionary loading phases</string>
+    <string name="stats_dictionary_phases_note">Observed elapsed time by language, not CPU time. Only records with phase measurements are included.</string>
+    <string name="stats_dictionary_queue">Waiting for the dictionary worker</string>
+    <string name="stats_dictionary_personal">Personal dictionary, imported words and names</string>
+    <string name="stats_dictionary_packs">Vocabulary pack index resolution</string>
+    <string name="stats_dictionary_finish">Final bookkeeping and heap sample</string>
+    <string name="stats_dictionary_cache">Vocabulary pack index cache</string>
+    <string name="stats_dictionary_cache_hits">%1$s reused of %2$s lookups</string>
 </resources>

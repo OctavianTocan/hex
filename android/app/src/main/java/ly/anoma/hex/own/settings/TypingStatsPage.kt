@@ -322,6 +322,26 @@ private fun duration(ms:Long):String {
                 Label(name,size=14);Label(stringResource(R.string.stats_latency_sample,number(n),duration((times[name]?:0)/n.coerceAtLeast(1))),size=13,muted=true)
             }
         }
+        val dictionaryStages=listOf(DictionaryLoadPhase.Queue to R.string.stats_dictionary_queue,
+            DictionaryLoadPhase.Personal to R.string.stats_dictionary_personal,
+            DictionaryLoadPhase.Packs to R.string.stats_dictionary_packs,
+            DictionaryLoadPhase.Finish to R.string.stats_dictionary_finish)
+        val packLookups=tally.ranks("dictionary_pack_lookup_count")
+        if(dictionaryStages.any{tally.ranks(it.first.metric+"_count").isNotEmpty()}||packLookups.isNotEmpty()){
+            Rule();StatsTitle(stringResource(R.string.stats_dictionary_phases),stringResource(R.string.stats_dictionary_phases_note))
+            for((phase,title)in dictionaryStages){
+                val counts=tally.ranks(phase.metric+"_count");val totals=tally.ranks(phase.metric+"_ms").associate{it.key to it.value}
+                for((language,count)in counts)Column(Modifier.padding(horizontal=16.dp,vertical=6.dp)){
+                    Label(stringResource(title)+" · "+language,size=14)
+                    Label(stringResource(R.string.stats_latency_sample,number(count),number((totals[language]?:0)/count.coerceAtLeast(1))+" ms"),size=13,muted=true)
+                }
+            }
+            val hits=tally.ranks("dictionary_pack_cache_hits").associate{it.key to it.value}
+            for((language,count)in packLookups)Column(Modifier.padding(horizontal=16.dp,vertical=6.dp)){
+                Label(stringResource(R.string.stats_dictionary_cache)+" · "+language,size=14)
+                Label(stringResource(R.string.stats_dictionary_cache_hits,number(hits[language]?:0),number(count)),size=13,muted=true)
+            }
+        }
         val reused=tally.ranks("scene_reusedFrames").associate{it.key to it.value}
         val recorded=tally.ranks("scene_recordedFrames").associate{it.key to it.value}
         val draw=tally.ranks("scene_drawUs").associate{it.key to it.value}

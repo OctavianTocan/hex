@@ -76,14 +76,25 @@ internal object VocabularyPacks {
 
     /** A separate, language-specific suggestion index, never the trusted personal dictionary. A multi-word technical
      * term does not make every one of its fragments a protected spelling. Build on the dictionary worker. */
-    private var typingChoice:Set<String> = emptySet()
-    private val typingIndexes=HashMap<String,TypingTerms>()
-    @Synchronized fun typing(context: Context, language: String, known: (String)->Boolean): TypingTerms {
+    class TypingLookup(val terms:TypingTerms,val cacheHit:Boolean)
+    /** Same selection/language cache, now returning whether the actual index
+     * was retrieved or built. No personal word or editor identity is a key. */
+    class TypingIndexCache {
+        private var choice:Set<String> = emptySet()
+        private val indexes=HashMap<String,TypingTerms>()
+        fun lookup(selected:Set<String>,language:String,build:()->TypingTerms):TypingLookup {
+            if(selected!=choice){indexes.clear();choice=selected}
+            indexes[language]?.let{return TypingLookup(it,true)}
+            val terms=build();indexes[language]=terms
+            return TypingLookup(terms,false)
+        }
+    }
+    private val typingIndexes=TypingIndexCache()
+    @Synchronized fun typing(context: Context, language: String, known: (String)->Boolean): TypingLookup {
         val selected=chosen(context)
-        if(selected!=typingChoice){typingIndexes.clear();typingChoice=selected}
         // Reloading after one personally learned word must not rebuild thousands of unrelated pack entries.
         // The known predicate is the bundled (immutable) language model, never the personal dictionary.
-        return typingIndexes.getOrPut(language){TypingTerms(if(selected.isEmpty())emptyList()else all(context).filter { it.id in selected && it.speaks(language) }, known)}
+        return typingIndexes.lookup(selected,language){TypingTerms(if(selected.isEmpty())emptyList()else all(context).filter { it.id in selected && it.speaks(language) }, known)}
     }
 
     /** Ordinary corrections do not compete with thousands of effectively user-owned pack entries. A specific prefix

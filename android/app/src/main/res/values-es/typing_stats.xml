@@ -147,4 +147,12 @@
     <string name="stats_habit_threshold">Umbral alcanzado (sesión)</string>
     <string name="stats_habit_retracted">Registros retirados (sesión)</string>
     <string name="stats_habit_fix_recorded">Correcciones manuales registradas (sesión)</string>
+    <string name="stats_dictionary_phases">Fases de carga del diccionario</string>
+    <string name="stats_dictionary_phases_note">Tiempo transcurrido observado por idioma, no tiempo de CPU. Solo se incluyen registros con tiempos de fase.</string>
+    <string name="stats_dictionary_queue">Espera del proceso del diccionario</string>
+    <string name="stats_dictionary_personal">Diccionario personal, palabras importadas y nombres</string>
+    <string name="stats_dictionary_packs">Obtención del índice de vocabularios</string>
+    <string name="stats_dictionary_finish">Preparación final y medición de memoria</string>
+    <string name="stats_dictionary_cache">Caché del índice de vocabularios</string>
+    <string name="stats_dictionary_cache_hits">%1$s reutilizados de %2$s consultas</string>
 </resources>
