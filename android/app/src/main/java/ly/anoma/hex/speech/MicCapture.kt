@@ -88,13 +88,13 @@ internal class MicCapture(
      * also stops by itself once the speech ends (null: only ✓ or the 1-minute stop end it). [audio]: the context the
      * microphone is opened with, so Android counts it for the app that asked (null: Hex's own). */
     fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null, live: Boolean = false,
-              command: ((String, Int) -> Unit)? = null):Boolean {
+              command: ((String, Int) -> Unit)? = null,originOutcome:SpeechOutcomeMetrics?=null):Boolean {
         if (active != null) return false
         modelUnavailable = false
         val eligibleKeyboard=place==DictationPlace.Keyboard&&options.mayLearn&&command==null&&mayLogHistory()
         val eligibleDetached=place==DictationPlace.QuickSettings&&command==null&&measureDetached()
         val outcome=when{
-            eligibleKeyboard->SpeechOutcomeMetrics.start(options.outcomeRoute)
+            place==DictationPlace.Keyboard&&command==null->originOutcome?.takeIf{it.active}
             eligibleDetached->SpeechOutcomeMetrics.start(SpeechOutcomeMetrics.Route.Detached)
             else->null
         }
@@ -297,7 +297,8 @@ internal class MicCapture(
                 // as a transcript, including after its original editor has gone away.
                 val command = next.command
                 if (command == null) insert(text, next.heard ?: text, (next.written ?: next.options).let{if(next.measurement==null)it else it.copy(measurement=next.measurement)}, next.field)
-                else if (!next.left) {next.measurement?.event("voice command callback");command(text, next.field)}
+                else if (!next.left) {next.measurement?.event("voice command callback");command(text, next.field);outcome?.finish(SpeechOutcomeMetrics.End.VoiceEditDispatched)}
+                else outcome?.finish(SpeechOutcomeMetrics.End.RecoveryUnavailable)
             }
             val returnedAt = System.nanoTime()
             next.measurement?.terminal(if(next.failed)"failed" else if(next.text==null)"no speech" else "decoded",

@@ -297,7 +297,7 @@ internal object TypingStats {
             val stage=result.substringAfter(' ')
             for((key,value)in details)if((key in fields||key.startsWith("stop_"))&&value>0)add("dictation_outcome_${stage}_$key",tag,value,token)
             if(ms>=0){add("dictation_outcome_${stage}_elapsed_ms",tag,ms,token);add("dictation_outcome_${stage}_elapsed_samples",tag,token=token)}
-            details["javaHeapMiB"]?.let{heap->
+            (details["captureProcessHeapMiB"]?:details["javaHeapMiB"])?.let{heap->
                 val bucket=when{heap<=64->"64";heap<=128->"128";heap<=256->"256";else->"above256"}
                 add("dictation_outcome_${stage}_heap_$bucket",tag,token=token)
             }

@@ -916,9 +916,10 @@ class HexKeyboard : InputMethodService() {
     }
     internal fun abandonPostReview(offerNow:Boolean=true){
         val take=postReview.retire()?:return
-        take.options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryRequested)
         ly.anoma.hex.own.AnywhereLink.panel(postReview,false)
-        if(!capture.keepReview(take.original,take.raw,take.options)&&(!take.anywhere||!AnywhereService.recover(take.original,take.raw)))recovery.keep(take.original,take.raw,take.options,take.app,offerNow)
+        val retained=capture.keepReview(take.original,take.raw,take.options)||take.anywhere&&AnywhereService.recover(take.original,take.raw)
+        if(!retained)recovery.keep(take.original,take.raw,take.options,take.app,offerNow)
+        take.options.measurement?.outcome?.finish(if(retained)SpeechOutcomeMetrics.End.RecoveryRetained else SpeechOutcomeMetrics.End.RecoveryRequested)
         capture.postReview(false)
     }
     internal fun finishPostReview(processed:Boolean?,text:String?){
@@ -929,7 +930,12 @@ class HexKeyboard : InputMethodService() {
         postReview.retire();ly.anoma.hex.own.AnywhereLink.panel(postReview,false)
         view?.closeMenu()
         if(processed==null){take.options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.ReviewCanceled);take.options.measurement?.event("post-processing review canceled");capture.postReview(false);giveBack();return}
-        if(!valid||selected==null){take.options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryRequested);if(!capture.keepReview(take.original,take.raw,take.options)&&(!take.anywhere||!AnywhereService.recover(take.original,take.raw)))recovery.keep(take.original,take.raw,take.options,take.app);capture.postReview(false);return}
+        if(!valid||selected==null){
+            val retained=capture.keepReview(take.original,take.raw,take.options)||take.anywhere&&AnywhereService.recover(take.original,take.raw)
+            if(!retained)recovery.keep(take.original,take.raw,take.options,take.app)
+            take.options.measurement?.outcome?.finish(if(retained)SpeechOutcomeMetrics.End.RecoveryRetained else SpeechOutcomeMetrics.End.RecoveryRequested)
+            capture.postReview(false);return
+        }
         if(processed&&engine.measureField())take.options.measurement?.outcome?.stage(SpeechOutcomeMetrics.Stage.Review,
             mapOf("reviewAccepted" to 1L,"reviewWords" to ly.anoma.hex.speech.OutcomeWords.count(selected))+
                 ly.anoma.hex.speech.OutcomeWords.compare(take.original,selected)?.fields("review").orEmpty())

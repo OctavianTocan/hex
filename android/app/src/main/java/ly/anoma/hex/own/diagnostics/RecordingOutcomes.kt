@@ -20,7 +20,7 @@ internal object RecordingOutcomes {
     private val keys=setOf("recognizedWords","formattedWords","formatRemovedWords","formatReplacedWords","formatAddedWords",
         "formatRetainedWords","formatTextChanged","audioMs","decodeMs","segments","segmentFailed","recovery","captureMs",
         "recordedMs","stills","videoRequested","videoSaved","micMuted","stopUser","stopGuard","stopLimit","stopFailure",
-        "stopTimeout","stopDiscard","gapCount","transcriptEditable","shareWords","shareAudio","shareZip","shareStills")
+        "stopTimeout","stopDiscard","gapCount","captureProcessHeapMiB","transcriptEditable","shareWords","shareAudio","shareZip","shareStills")
     @Synchronized fun offer(context:Context,intent:Intent):Intent {
         if(PrivateTyping.on(context))return intent
         val ticket=SpeechOutcomeMetrics.start(SpeechOutcomeMetrics.Route.Meeting)?:return intent
@@ -35,6 +35,8 @@ internal object RecordingOutcomes {
              model:String="",language:String="",details:Map<String,Long> = emptyMap()) {
         if(token==null||(stage==null)==(end==null))return
         val values=android.os.Bundle()
+        val runtime=Runtime.getRuntime()
+        values.putLong("captureProcessHeapMiB",(runtime.totalMemory()-runtime.freeMemory())/1048576L)
         for((key,value)in details)if(key in keys&&value>=0)values.putLong(key,value)
         runCatching { context.sendBroadcast(Intent(context,MeetingOutcomeReceiver::class.java).putExtra(TOKEN,token)
             .putExtra(EVENT,(stage?.name?:end!!.name)).putExtra(TERMINAL,end!=null)
