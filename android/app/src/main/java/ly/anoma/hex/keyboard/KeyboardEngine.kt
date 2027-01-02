@@ -233,6 +233,8 @@ internal class KeyboardEngine(
     private var composingStart = -1
     // Labs › Keyboard › Korean layout: the jamo typed since the last commit, shown as composing text from [composingStart].
     private val hangul = HangulComposer()
+    private val telex = VietnameseTelex()
+    private var telexOwner:Any?=null
 
     private fun recordExpectedCaret(caret: Int) {
         expectedCaret = caret
@@ -301,6 +303,7 @@ internal class KeyboardEngine(
 
     /** The word a physical keyboard was composing is done: the editor keeps it as text, never as a stale region. */
     private fun endComposing() {
+        telex.reset();telexOwner=null
         if (!composing) return
         composing = false; composingStart = -1; hangul.reset()
         target.finishComposing()
@@ -319,6 +322,34 @@ internal class KeyboardEngine(
         if (shown.isEmpty()) endComposing()
         inputDone()
         return true
+    }
+    /** Local Telex input only in the explicitly chosen, ordinary text layout.
+     * Held alternates are explicit literal text, and URL/password/terminal keys
+     * retain their existing original behavior. */
+    internal fun vietnameseLetter(text:String):Boolean = !symbols && !secure && !keyEventEditor && !exactField && emojiQuery==null && plainTextField() &&
+        layoutLanguage()==Spoken.Vietnamese && text.length==1 && text[0].lowercaseChar() in 'a'..'z' && composeVietnamese(text[0])
+
+    private fun composeVietnamese(key:Char?):Boolean {
+        if(key==null && (!composing||telex.isEmpty||hasSelection()))return false
+        if(selStart<0||selEnd!=selStart||!target.connected){if(!telex.isEmpty)endComposing();return false}
+        val owner=target.connectionToken?:return false
+        if(telex.isEmpty){
+            // Never reopen or accent a pre-existing word beyond this keyboard's
+            // newly owned composing region (including a deliberate held letter).
+            if(key==null||target.before(1).lastOrNull()?.isLetter()==true)return false
+            endComposing();composing=true;composingStart=selStart;telexOwner=owner
+        }else if(telexOwner!==owner||!composing||composingStart<0||composingStart+telex.visible.length!=selStart||
+            (toldCaret==selStart&&(hostStart!=composingStart||hostEnd!=selStart))){
+            endComposing();return false // editor/cursor left our region; key follows ordinary literal route
+        }
+        if(key!=null&&telex.full){endComposing();return false}
+        keyIn();edited();kept.drop();undo=null;clearSpaces()
+        val shown=if(key!=null)telex.type(key)else telex.backspace().orEmpty()
+        val at=composingStart
+        if(!composeToTarget(shown,at)){endComposing();resetTyping();return true}
+        recordExpectedCaret(at+shown.length)
+        if(shown.isEmpty())endComposing()
+        inputDone();return true
     }
     private fun hangulKey(text: String) = !symbols && !secure && !keyEventEditor && text.length == 1 &&
         HangulComposer.isJamo(text[0]) && layoutLanguage() == Spoken.Korean
@@ -499,7 +530,7 @@ internal class KeyboardEngine(
         tracker.finish()
         edited()
         // The previous field's word, composing region and all, is gone with it.
-        composing = false; composingStart = -1; hangul.reset()
+        composing = false; composingStart = -1; hangul.reset();telex.reset();telexOwner=null
         editor = attribute
         val field = FieldTyping.of(attribute.inputType, attribute.imeOptions)
         honeyRemoved = null
@@ -543,6 +574,7 @@ internal class KeyboardEngine(
         }
         if (onlyUnderlined(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return
         val relocated = newSelStart != selStart || newSelEnd != selEnd
+        if(relocated&&!telex.isEmpty)endComposing()
         if (relocated) {
             forgetNextKey()
             val hadSpelling = liveSpelling != null || middleUndo != null
@@ -1864,6 +1896,7 @@ internal class KeyboardEngine(
     /** A host can commit its composition without moving the caret. Preserve
      * the live tap history if it still describes this word. */
     fun compositionEnded() {
+        if(!telex.isEmpty){composing=false;composingStart=-1;telex.reset();telexOwner=null;return}
         if (!canLookAgain() || composing || marked) return
         afterRead = false
         val active = word ?: return
@@ -2112,6 +2145,7 @@ internal class KeyboardEngine(
                             comparison: ly.anoma.hex.typing.TapComparison?, calibrated: Boolean) {
         if (searched(text)) return
         if (!target.connected) return
+        if (!explicit&&vietnameseLetter(text))return
         if (hangulKey(text) && composeHangul(text[0])) return
         endComposing()
         val speed = keyIn()
@@ -2939,6 +2973,7 @@ internal class KeyboardEngine(
         emojiQuery?.let { it.delete(); return }
         if (!target.connected) return
         if (composeHangul(null)) return
+        if (composeVietnamese(null))return
         endComposing()
         keyIn(); kept.drop()
         // Hex's own Delete is the person removing text, so a field that then empties was cleared by them.

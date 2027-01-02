@@ -140,6 +140,14 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
                 fun holds() = if (symbols) LetterFeedback.symbolHolds(c, currency)
                     else LetterFeedback.holds(cased(c).single(), page.letterLayout, digit, letterHolds,
                         topRow = index == 0, currency = currency, swiftKey = swift)
+                fun heldRows():List<List<String>> {
+                    val flat=holds()
+                    if(!symbols&&page.letterLayout=="vi"){
+                        val variants=VietnameseTelex.holdRows(cased(c).single())
+                        if(variants.isNotEmpty())return listOf(flat.take(flat.size-variants.sumOf{it.size})+variants.first())+variants.drop(1)
+                    }
+                    return listOf(flat)
+                }
                 if (holds().isNotEmpty()) {
                     k.setOnLongClickListener { host.openAccents(holds(), it); true }
                     k.longClickLabel = context.getString(if(ExpandedArabic.halfSpaceHint(page.letterLayout,c)!=null)R.string.keyboard_half_space_options else R.string.keyboard_more_characters)
@@ -148,7 +156,7 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
                     val g = if (symbols) null else geometry()
                     typeFromKey(cased(c), g, p, aimed = false)
                 }
-                touches.typesOnLift(k, preview = { if (tab) null else downText ?: cased(c) }, holds = { listOf(holds()) }, swipes = !symbols && c.isLetter(),
+                touches.typesOnLift(k, preview = { if (tab) null else downText ?: cased(c) }, holds = ::heldRows, swipes = !symbols && c.isLetter(),
                     previewKey = {
                         // A prediction borrows the neighbor's popup anchor only.
                         // Holds and swipes still belong to the physical key.

@@ -25,8 +25,8 @@ internal object ExpandedLanguageCheck {
             "uk" to "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя", "bg" to "абвгдежзийклмнопрстуфхцчшщъьюяѝ",
             "mk" to "абвгдѓежзѕијклљмнњопрстќуфхцчџшѐѝ", "sr" to "абвгдђежзијклљмнњопрстћуфхцчџш",
             "he" to "אבגדהוזחטיךכלםמןנסעףפץצקרשת",
-            "fa" to "ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی", "ur" to "اآبپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہھءیئے")
-        val samples=mapOf("nl" to "geëerd", "pl" to "zażółć", "ro" to "știință", "ca" to "col·laboració", "cs" to "příliš", "sk" to "ľúbiť", "hr" to "đak", "sl" to "šola", "lt" to "ąžuolų", "lv" to "ķēde", "da" to "rødgrød", "fi" to "ääni", "is" to "þjóð", "id" to "bahasa", "ms" to "bahasa", "fil" to "niño", "uk" to "їжак", "bg" to "щъркел", "mk" to "ѓеврек", "sr" to "ђак", "he" to "ג׳ורג׳", "fa" to "می\u200cروم", "ur" to "آڑو")
+            "fa" to "ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی", "ur" to "اآبپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہھءیئے", "vi" to "ăâđêôơưấềệởựũỳ")
+        val samples=mapOf("nl" to "geëerd", "pl" to "zażółć", "ro" to "știință", "ca" to "col·laboració", "cs" to "příliš", "sk" to "ľúbiť", "hr" to "đak", "sl" to "šola", "lt" to "ąžuolų", "lv" to "ķēde", "da" to "rødgrød", "fi" to "ääni", "is" to "þjóð", "id" to "bahasa", "ms" to "bahasa", "fil" to "niño", "uk" to "їжак", "bg" to "щъркел", "mk" to "ѓеврек", "sr" to "ђак", "he" to "ג׳ורג׳", "fa" to "می\u200cروم", "ur" to "آڑو", "vi" to "Việt")
         for((code,letters)in expected){
             val layout=checkNotNull(Spoken.matching(code));check(!layout.hasModel&&layout in Spoken.available())
             check(typingLayout(layout,DictationLanguage.English)==null)
@@ -59,8 +59,8 @@ internal object ExpandedLanguageCheck {
             println("$code actual row/hold/shift coverage ${wanted.length}; literal editor PASS")
         }
         check(Spoken.available().count{it.hasModel}==7)
-        check(Spoken.available().count{!it.hasModel}>=28)
+        check(Spoken.available().count{!it.hasModel}>=29)
         check(DictationLanguage.Dutch.layout==null&&DictationLanguage.Polish.layout==null&&DictationLanguage.Indonesian.layout==null&&DictationLanguage.Hebrew.layout==null)
-        println("23 additional explicit literal layouts (16 Latin, 4 Cyrillic, Hebrew, Persian, Urdu), seven existing typing-model languages unchanged, automatic legacy layout unchanged")
+        println("24 additional explicit layouts (16 Latin, 4 Cyrillic, Hebrew, Persian, Urdu, Vietnamese held native letters), seven existing typing-model languages unchanged, automatic legacy layout unchanged")
     }
 }

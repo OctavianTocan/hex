@@ -359,7 +359,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         else if (g != null && p != null) ime.engine.letter(text, p.x, p.y, g, aimed = aimed, calibrated = calibrated,
             comparison = if ((aimed || calibrated) && text.singleOrNull()?.isLetter() == true)
                 compareFit(g,p) else null)
-        else ime.engine.type(text)
+        else if (!ime.engine.vietnameseLetter(text)) ime.engine.type(text)
     }
 
     internal var honey: HoneyGrid? = null

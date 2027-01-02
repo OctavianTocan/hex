@@ -31,7 +31,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
-| `keyboard.layout` | `"automatic"`, `"en"`, `"es"`, `"de"`, `"nb"`, `"fr"`, `"it"`, `"pt"`, `"ru"`, `"hu"`, `"sv"`, `"tr"`, `"el"`, `"ar"`, `"ko"`, `"nl"`, `"pl"`, `"ro"`, `"ca"`, `"cs"`, `"sk"`, `"hr"`, `"sl"`, `"lt"`, `"lv"`, `"da"`, `"fi"`, `"is"`, `"id"`, `"ms"`, `"fil"`, `"uk"`, `"bg"`, `"mk"`, `"sr"`, `"he"`, `"fa"`, `"ur"` | `"automatic"` | Letter layout; choices without a typing model type literally, ar and ko also need arabic_layout or korean_layout |
+| `keyboard.layout` | `"automatic"`, `"en"`, `"es"`, `"de"`, `"nb"`, `"fr"`, `"it"`, `"pt"`, `"ru"`, `"hu"`, `"sv"`, `"tr"`, `"el"`, `"ar"`, `"ko"`, `"nl"`, `"pl"`, `"ro"`, `"ca"`, `"cs"`, `"sk"`, `"hr"`, `"sl"`, `"lt"`, `"lv"`, `"da"`, `"fi"`, `"is"`, `"id"`, `"ms"`, `"fil"`, `"uk"`, `"bg"`, `"mk"`, `"sr"`, `"he"`, `"fa"`, `"ur"`, `"vi"` | `"automatic"` | Letter layout; choices without a typing model type literally, ar and ko also need arabic_layout or korean_layout |
 | `keyboard.second_language` | `"automatic"`, `"none"`, `"en"`, `"es"`, `"de"`, `"fr"`, `"it"`, `"nb"`, `"pt"` | `"automatic"` | Typed on the same keys |
 | `keyboard.height` | `"extra_short"`, `"short"`, `"mid_short"`, `"normal"`, `"mid_tall"`, `"tall"`, `"extra_tall"` | `"normal"` |  |
 | `keyboard.custom_height` | `true` or `false` | `false` | Uses custom_height_percent in place of height |
