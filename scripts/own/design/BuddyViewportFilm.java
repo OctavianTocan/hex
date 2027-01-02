@@ -100,6 +100,7 @@ public final class BuddyViewportFilm {
         BuddyArt.Kind[] kinds={BuddyArt.Kind.CORAL,BuddyArt.Kind.HOPS,BuddyArt.Kind.POLLEN,BuddyArt.Kind.NIMBUS,BuddyArt.Kind.RIPPLE,BuddyArt.Kind.GLIMMER};
         for(Layout l:layouts){
             for(BuddyArt.Kind kind:kinds){
+                if(args.length>1&&!kind.name().equalsIgnoreCase(args[1]))continue;
                 int tileW=l.width,tileH=l.height+24;BufferedImage sheet=new BufferedImage(tileW*3,tileH*4+32,BufferedImage.TYPE_INT_ARGB);
                 Graphics2D sg=sheet.createGraphics();sg.setColor(c(0xfff5f1ee));sg.fillRect(0,0,sheet.getWidth(),sheet.getHeight());sg.setFont(new Font("SansSerif",Font.BOLD,15));sg.setColor(c(0xff302a38));
                 sg.drawString(l.name+" / "+kind.name()+" / shared production stage",12,22);

@@ -79,8 +79,11 @@ private class AndroidBuddySurface:BuddyArt.Surface {
     override fun clip(l:Float,t:Float,r:Float,b:Float){canvas.clipRect(l,t,r,b)}
     override fun clipKeyboard(l:Float,top:Float,r:Float,bottom:Float,keyTop:Float,perchLeft:Float,perchRight:Float){
         keyboardClip.rewind()
-        keyboardClip.addRect(perchLeft,top,perchRight,keyTop,Path.Direction.CW)
-        keyboardClip.addRect(l,keyTop,r,bottom,Path.Direction.CW)
+        // One contiguous contour: no internal clip edge where the tiny perch meets the key plane.
+        keyboardClip.moveTo(perchLeft,top);keyboardClip.lineTo(perchRight,top)
+        keyboardClip.lineTo(perchRight,keyTop);keyboardClip.lineTo(r,keyTop)
+        keyboardClip.lineTo(r,bottom);keyboardClip.lineTo(l,bottom)
+        keyboardClip.lineTo(l,keyTop);keyboardClip.lineTo(perchLeft,keyTop);keyboardClip.close()
         canvas.clipPath(keyboardClip)
     }
     private fun path(vector:BuddyArt.Vector):Path {

@@ -77,7 +77,7 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
         }
         if(rails.join==TopJoin.Line)drawLine(Color(TopJoin.line(colours.ink)),Offset(0f,editHigh-dp/2),Offset(width,editHigh-dp/2),dp.coerceAtLeast(1f))
     }
-    val micWidth=minOf((if(google)54f else maxOf(46f,KeyboardMetrics.HEX_KEY))*dp,(right-left)*.18f)
+    val micWidth=minOf((if(google||buddyMic)54f else maxOf(46f,KeyboardMetrics.HEX_KEY))*dp,(right-left)*.18f)
     val menuWidth=minOf((if(rails.toolRow){if(google)54f else 44f}else 62f)*dp,(right-left)*.18f)
     val micAt=if(rails.hexLeft)left else right-micWidth
     val menuAt=if(rails.hexLeft)right-menuWidth else left
@@ -89,13 +89,16 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
     val contentEnd=(freeEnd-perchWidth).coerceAtLeast(freeStart)
     val showSuggestions=state==RailState.Suggestions
     // The sample uses the same icons and slots as a real ordinary editor. Only the text and selection are synthetic.
-    val face=minOf(VoiceFace.FACE*dp,micWidth,stripHigh*.88f)
-    fun buttonFace(x:Float,w:Float){
-        val x0=x+(w-face)/2;val y0=editHigh+(stripHigh-face)/2
+    val face=minOf(VoiceFace.FACE*dp,micWidth,stripHigh*.88f)*(if(buddyMic&&landscape).82f else 1f)
+    val micCenter=if(buddyMic){
+        (if(rails.hexLeft)VoiceFace.EDGE*dp else width-VoiceFace.EDGE*dp).coerceIn(micAt+face*.5f,micAt+micWidth-face*.5f)
+    }else micAt+micWidth*.5f
+    fun buttonFace(x:Float,w:Float,center:Float=x+w*.5f){
+        val x0=center-face/2;val y0=editHigh+(stripHigh-face)/2
         if(google)translate(x0,y0){drawPath(VoiceShape.Scallop.path(face).asComposePath(),Color(colours.modifier))}
-        else if(gboard)drawCircle(key,face/2,Offset(x+w/2,editHigh+stripHigh/2))
+        else if(gboard)drawCircle(key,face/2,Offset(center,editHigh+stripHigh/2))
     }
-    buttonFace(micAt,micWidth)
+    buttonFace(micAt,micWidth,micCenter)
     val mark=if(phoneIcons||google)R.drawable.ic_own_dictate else R.drawable.hex_mark
     if(!buddyMic)painters[mark]?.let{icon(it,Offset(micAt,editHigh) to Size(micWidth,stripHigh),glyph.coerceAtMost(face*.83f),ink)}
     if(rails.toolRow){
@@ -123,5 +126,5 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
             painters[tool.icon]?.let{icon(it,Offset(x,editHigh) to Size(cell,stripHigh),minOf(glyph,cell*.8f),ink)}
         }
     }
-    return RailPicture(editHigh,stripHigh,left,right,perchWidth,perchCenter,micAt+micWidth/2,face)
+    return RailPicture(editHigh,stripHigh,left,right,perchWidth,perchCenter,micCenter,face)
 }

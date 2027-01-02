@@ -20,8 +20,9 @@ public final class BuddyRender implements BuddyArt.Surface {
     public void translate(float x,float y){g.translate(x,y);}public void scale(float x,float y){g.scale(x,y);}public void rotate(float d){g.rotate(Math.toRadians(d));}
     public void clip(float l,float t,float r,float b){g.clip(new Rectangle2D.Float(l,t,r-l,b-t));}
     public void clipKeyboard(float l,float top,float r,float bottom,float keyTop,float perchLeft,float perchRight){
-        Path2D.Float clip=new Path2D.Float();clip.append(new Rectangle2D.Float(perchLeft,top,perchRight-perchLeft,keyTop-top),false);
-        clip.append(new Rectangle2D.Float(l,keyTop,r-l,bottom-keyTop),false);g.clip(clip);
+        Path2D.Float clip=new Path2D.Float();clip.moveTo(perchLeft,top);clip.lineTo(perchRight,top);
+        clip.lineTo(perchRight,keyTop);clip.lineTo(r,keyTop);clip.lineTo(r,bottom);clip.lineTo(l,bottom);
+        clip.lineTo(l,keyTop);clip.lineTo(perchLeft,keyTop);clip.closePath();g.clip(clip);
     }
     private Path2D.Float path(BuddyArt.Vector v){if(v.immutable&&paths.containsKey(v))return paths.get(v);Path2D.Float p=new Path2D.Float();int i=0;
         while(i<v.size)switch((int)v.data[i++]){case BuddyArt.Vector.MOVE:p.moveTo(v.data[i++],v.data[i++]);break;case BuddyArt.Vector.LINE:p.lineTo(v.data[i++],v.data[i++]);break;case BuddyArt.Vector.QUAD:p.quadTo(v.data[i++],v.data[i++],v.data[i++],v.data[i++]);break;case BuddyArt.Vector.CUBIC:p.curveTo(v.data[i++],v.data[i++],v.data[i++],v.data[i++],v.data[i++],v.data[i++]);break;case BuddyArt.Vector.CLOSE:p.closePath();break;default:throw new AssertionError("path");}

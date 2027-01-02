@@ -513,11 +513,11 @@ public final class BuddyMotion {
     }
     private float attachmentX(float hx,Expression p,float localX,float localY){return hx+p.portXX*localX+p.portXY*localY;}
     private float attachmentY(Expression p,float localX,float localY){return p.y+p.portYX*localX+p.portYY*localY;}
-    private void coralFromFoot(BuddyArt.Surface c,Beat b,float hx,float r,long age,Expression p,float keyTop,float perchLeft,float perchRight,float left,float right,float wave,long now){
+    private void coralFromFoot(BuddyArt.Surface c,Beat b,float hx,float r,long age,Expression p,float keyTop,float perchLeft,float perchRight,float left,float top,float right,float bottom,float wave,long now){
         float side=b.x<hx?-1:1,localX=side*(.28f+(b.seed%3)*.15f),localY=.44f+(b.seed%2)*.11f;
         float cut=cutAlpha(b,now);
         effects.tentacle(c,b,hx,attachmentX(hx,p,localX,localY),
-            attachmentY(p,localX,localY),r,age,keyTop,perchLeft,perchRight,left,right,wave,
+            attachmentY(p,localX,localY),r,age,keyTop,perchLeft,perchRight,left,top,right,bottom,wave,
             b.cutAt==NEVER?-1f:b.cutReach*cut,b.cutAt==NEVER?1f:cut);
     }
     private void waterFromBody(BuddyArt.Surface c,Beat b,float hx,float r,long age,Expression p,float keyTop,float perchLeft,float perchRight,long now){
@@ -617,14 +617,14 @@ public final class BuddyMotion {
         if(heldArm){
             long life=deleteStarted!=NEVER?Math.min(now-deleteStarted,BuddyEffects.CORAL_HOLD_MS-35L):BuddyEffects.CORAL_HOLD_MS+(now-deleteReleased);
             float wave=deleteStarted!=NEVER?.65f+.35f*sin((now-deleteStarted)/123f):0f;
-            coralFromFoot(c,heldDelete,hx,r,life,p,keyTop,perchLeft,perchRight,l,right,wave,now);
+            coralFromFoot(c,heldDelete,hx,r,life,p,keyTop,perchLeft,perchRight,l,top,right,bottom,wave,now);
         }
         for(int i=live;i>=1;i--){
             Beat b=beats[(next+CAPACITY-i)%CAPACITY];long life=b.age(now);
             if(!b.acting(kind,now)||life<0||cutAlpha(b,now)<.018f)continue;
             if(heldArm&&b.erase&&b.at==heldDelete.at)continue;
             switch(kind){case RIPPLE:waterFromBody(c,b,hx,r,life,p,keyTop,perchLeft,perchRight,now);break;case HOPS:break;
-                case CORAL:coralFromFoot(c,b,hx,r,life,p,keyTop,perchLeft,perchRight,l,right,0,now);break;case NIMBUS:cloudFromBelly(c,b,hx,r,life,p,keyTop,perchLeft,perchRight,now);break;
+                case CORAL:coralFromFoot(c,b,hx,r,life,p,keyTop,perchLeft,perchRight,l,top,right,bottom,0,now);break;case NIMBUS:cloudFromBelly(c,b,hx,r,life,p,keyTop,perchLeft,perchRight,now);break;
                 case GLIMMER:wispFromHand(c,b,hx,r,life,p,keyTop,perchLeft,perchRight,now);break;case POLLEN:break;}
         }
         if(kind==BuddyArt.Kind.POLLEN){

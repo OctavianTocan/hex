@@ -248,7 +248,7 @@ final class BuddyEffects {
         }
         return age<CORAL_HOLD_MS?1f:1f-smooth((age-CORAL_HOLD_MS)/(float)CORAL_RETRACT_MS);
     }
-    void tentacle(BuddyArt.Surface c,Beat b,float hx,float sx,float sy,float radius,long age,float keyTop,float perchLeft,float perchRight,float left,float right,float holdingWave,float forcedReach,float forcedAlpha){
+    void tentacle(BuddyArt.Surface c,Beat b,float hx,float sx,float sy,float radius,long age,float keyTop,float perchLeft,float perchRight,float left,float top,float right,float bottom,float holdingWave,float forcedReach,float forcedAlpha){
         // Match the source's quick 2–3-frame reach, a visible contact hold and
         // four-frame curled return. The matched 30fps sheet revealed the arm
         // remained attached one frame longer than our first reconstruction.
@@ -290,6 +290,7 @@ final class BuddyEffects {
         // A short gallery action coils immediately below its full portrait;
         // don't let the retracting tip make a huge loop over the card label.
         float coil=route.prefix==0?curl*(keyTop<=0?.32f:.58f)*clamp(reach*2.2f,0,1):curl*clamp((reach-route.prefix)*3.7f,0,1);
+        float thickness=radius*(keyTop<=0?.158f+.045f*reach:.18f+.055f*reach);
         int count=(int)clamp(14+dist*reach/(radius*1.04f),age>CORAL_HOLD_MS?22:14,33);for(int i=0;i<count;i++){
             float p=i/(float)(count-1),u=p*reach;
             float bend=route.prefix==0?p:clamp((u-route.prefix)/Math.max(.001f,reach-route.prefix),0,1);
@@ -304,9 +305,20 @@ final class BuddyEffects {
             float sway=innerSide*radius*(.38f+.18f*holdPhase)*holdEnvelope;
             px[i]=route.x(u)+naturalSide*coil*sin(bend*PI*1.72f)*bend+sway;
             py[i]=route.y(u)+coil*(1-cos(bend*PI*1.45f))*.64f*bend+radius*.12f*holdPhase*holdEnvelope*sin(route.beyond(u)*PI*2);
+            if(keyTop>top&&keyTop<bottom&&i>0&&!(i==count-1&&reach>=.999f)){
+                // Fit the WHOLE elastic ribbon, not just its spine, through the
+                // narrow toolbar doorway. Curling may not cut against either
+                // side of that doorway or the actual bottom of the key plane.
+                float margin=Math.max(widthAt(thickness,p)+radius*.055f,i==count-1?radius*.18f:0f);
+                py[i]=clamp(py[i],top+margin,bottom-margin);
+                float lo=left+margin,hi=right-margin;
+                if(py[i]<keyTop+margin){lo=Math.max(lo,perchLeft+margin);hi=Math.min(hi,perchRight-margin);}
+                if(lo>hi)lo=hi=(lo+hi)*.5f;
+                px[i]=clamp(px[i],lo,hi);
+            }
         }
         normals(count);
-        float thickness=radius*(keyTop<=0?.158f+.045f*reach:.18f+.055f*reach),alpha=fading(age,CORAL_FADE_MS,BuddyArt.Kind.CORAL.reactionMs)*forcedAlpha;
+        float alpha=fading(age,CORAL_FADE_MS,BuddyArt.Kind.CORAL.reactionMs)*forcedAlpha;
         shapeRibbon(c,count,thickness,CORAL_FILL,CORAL_SHADE,alpha);
         ribbonLine(contour,count,thickness,-.60f);
         c.stroke(contour,CORAL_SHADE,radius*.076f,alpha*.29f);
