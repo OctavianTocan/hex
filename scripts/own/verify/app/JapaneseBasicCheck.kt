@@ -35,7 +35,7 @@ internal object JapaneseBasicCheck {
             check(r.strip.slots.none{it!=null})
         }
         val boundary=run();type(boundary,"shinbun");boundary.qualityBoundary(false,typing.grid);check(boundary.field.text=="しんぶん ")
-        val punctuation=run();type(punctuation,"n");punctuation.qualityExplicit("。");check(punctuation.field.text=="ん。")
+        val punctuation=run();type(punctuation,"n");punctuation.qualityExplicit("。");check(punctuation.field.text=="ん。"){"owned trailing n before held punctuation: ${punctuation.field.text}"}
         val kanji=run();type(kanji,"nihongo");val options=kanji.engine.kanaChoices();check(options.first()=="にほんご"&&options[3]=="日本語");kanji.engine.convertKana(options.first(),options[3]);check(kanji.field.text=="日本語")
         val kata=run();type(kata,"konnichiha");val other=kata.engine.kanaChoices();check(other[2]=="コンニチハ");kata.engine.convertKana(other.first(),other[2]);check(kata.field.text=="コンニチハ")
         val voice=run();type(voice,"ka");val voiced=voice.engine.kanaChoices();check(voiced[1]=="が");voice.engine.convertKana(voiced.first(),voiced[1]);check(voice.field.text=="が")

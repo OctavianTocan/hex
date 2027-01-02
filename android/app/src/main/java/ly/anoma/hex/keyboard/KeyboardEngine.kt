@@ -2148,6 +2148,9 @@ internal class KeyboardEngine(
         if (!target.connected) return
         if (!explicit&&(vietnameseLetter(text)||japaneseRomajiLetter(text)))return
         if (hangulKey(text) && composeHangul(text[0])) return
+        // A held punctuation key also ends an owned pending Japanese n; do
+        // this before the ordinary key route clears the editing ownership.
+        if(text.length==1&&text[0] in "。、.,!?！？")finishJapaneseBoundary()
         endComposing()
         val speed = keyIn()
         if (text.length == 1 && text[0].isLetter()) {
