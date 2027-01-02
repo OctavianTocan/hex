@@ -194,6 +194,8 @@ integration. Running `update.sh` includes publication.
   Autocorrect briefly marks the replacement in the editor and Backspace undoes it. Neither corrections nor
   ghost text take over the suggestion slots. Grammar marks and previews share the Android cursor subscription.
   Discard stale bounds while scrolling and show marks again only for visible glyphs in the unchanged draft.
+- **Voices for other apps**: `TtsService` offers the downloaded voices as an Android speech engine. Word places are estimated
+  from each word's share of the letters. Only Kokoro, Kitten, Supertonic, Tiny Voca and sanoTTS follow the asked speed.
 - **Backgrounds**: `Backdrop`, behind `KeyboardView`
 - **Key pops**: `PopMotion`, called by `LetterFeedback`
 - **Top bar**: `BarTools` has its tools and the menu's tiles, `BarPage` their order, `StripView` shows them. The optional `EditingRow` uses the same order controls and shares actions with `EditPage`

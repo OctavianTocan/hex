@@ -7,6 +7,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import ly.anoma.hex.R
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.SpeechModel
@@ -65,6 +66,8 @@ internal class VoiceModel(val id: String, val name: String, val family: String, 
 internal object Voices {
     private const val FILE = "read"
     private const val IDLE = 45L
+    /** Softer than this is silence. */
+    private const val QUIET = 300
     /** The library is built with the same instructions as the one for language models. */
     val able get() = Language.able
 
@@ -179,11 +182,20 @@ internal object Voices {
         held = model.id.takeIf { handle != 0L }
         return handle != 0L
     }
-    fun say(context: Context, text: String, language: String, speaker: Speaker, to: Sound): Said {
+    fun say(context: Context, text: String, language: String, speaker: Speaker, speed: Float = 0f, to: Sound): Said {
         if (handle == 0L) return Said.Failed
         val file: File? = speaker.store?.let { it.verified(context) ?: return Said.Failed }
         return when (Native.say(handle, text.encodeToByteArray(), language.encodeToByteArray(), if (file == null) speaker.id.encodeToByteArray() else null,
-            file?.path?.encodeToByteArray(), 0f, to)) { 0 -> Said.Done; 1 -> Said.Stopped; else -> Said.Failed }
+            file?.path?.encodeToByteArray(), speed, to)) { 0 -> Said.Done; 1 -> Said.Stopped; else -> Said.Failed }
+    }
+    /** A part of a sentence, as a voice that makes it in one go gives it: the voice is silent for almost half a second around
+     * each, which stays only around the sentence. */
+    fun trimmed(all: ShortArray, rate: Int, part: String, first: Boolean, last: Boolean): ShortArray {
+        val from = if (first) 0 else all.indexOfFirst { abs(it.toInt()) > QUIET } - rate / 50
+        val breath = if (part.last().isLetterOrDigit()) rate / 50 else rate / 6
+        val to = if (last) all.size else all.indexOfLast { abs(it.toInt()) > QUIET } + breath
+        val start = from.coerceIn(0, all.size)
+        return all.copyOfRange(start, to.coerceIn(start, all.size))
     }
     /** Gives the memory back once nobody has read anything for a while. */
     fun rest() {

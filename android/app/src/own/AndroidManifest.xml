@@ -9,6 +9,15 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <application android:appComponentFactory="ly.anoma.hex.updates.Parts" tools:replace="android:appComponentFactory">
+        <!-- h4x's downloaded voices as a speech engine for other apps (own/speech/TtsService.kt). Exported, as any app
+             binds an engine: it turns the text an app gives into sound, and reads nothing else. -->
+        <service android:name="ly.anoma.hex.own.TtsService" android:exported="true" android:label="@string/app_name"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
         <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />
         <activity android:name="ly.anoma.hex.updates.KeyboardUpdate" android:exported="false"
             android:taskAffinity="${applicationId}.updates" android:excludeFromRecents="true"

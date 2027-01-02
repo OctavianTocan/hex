@@ -1,6 +1,8 @@
 package ly.anoma.hex.own
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -8,11 +10,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import java.util.Locale
-import kotlin.math.abs
 
 /** Something that can read [ReadAloud]'s pieces, from one of them to the last. Everything here is on the main thread. */
 internal interface Voicing {
@@ -51,7 +53,15 @@ internal class PhoneVoicing(context: Context, private val pieces: List<String>, 
 
     override fun prepare(hears: Voicing.Hears) {
         this.hears = hears
-        speech = TextToSpeech(app) { said -> main.post { if (!closed) ready(said) } }
+        val said = TextToSpeech.OnInitListener { said -> main.post { if (!closed) ready(said) } }
+        // h4x is an engine for other apps (TtsService). Where it is the phone's chosen one, ask another, never itself.
+        if (Settings.Secure.getString(app.contentResolver, Settings.Secure.TTS_DEFAULT_SYNTH) != app.packageName) speech = TextToSpeech(app, said)
+        else {
+            val other = app.packageManager.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0)
+                .map { it.serviceInfo }.filter { it.packageName != app.packageName }
+                .maxByOrNull { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM }?.packageName
+            if (other == null) main.post { if (!closed) hears.failed(true) } else speech = TextToSpeech(app, said, other)
+        }
     }
     private fun ready(said: Int) {
         if (said != TextToSpeech.SUCCESS) return hears.failed(false)
@@ -71,7 +81,7 @@ internal class PhoneVoicing(context: Context, private val pieces: List<String>, 
 
     private fun voice(): Voice? {
         val here = runCatching { speech.voices }.getOrNull().orEmpty().filter {
-            it.locale.language == language && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+            it.locale.language == language && !it.name.startsWith(TtsService.PREFIX) && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
         }
         val usual = runCatching { speech.defaultVoice }.getOrNull()
         // The one chosen in Android's settings, else one of the phone's own country, else the best.
@@ -150,11 +160,7 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
     private fun inParts(parts: List<String>) = parts.withIndex().all { (i, part) ->
         var all = ShortArray(0); var rate = 0
         if (Voices.say(app, part, language, speaker) { samples, its -> all += samples; rate = its; !closed } != Voices.Said.Done) return false
-        val from = if (i == 0) 0 else all.indexOfFirst { abs(it.toInt()) > QUIET } - rate / 50
-        val breath = if (part.last().isLetterOrDigit()) rate / 50 else rate / 6
-        val to = if (i == parts.lastIndex) all.size else all.indexOfLast { abs(it.toInt()) > QUIET } + breath
-        val start = from.coerceIn(0, all.size)
-        play(all.copyOfRange(start, to.coerceIn(start, all.size)), rate)
+        play(Voices.trimmed(all, rate, part, i == 0, i == parts.lastIndex), rate)
     }
     private fun fail() { main.post { if (!closed) hears.failed(false) } }
 
@@ -262,7 +268,5 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
         const val WATCH_MS = 40L
         /** Letters said in a second, about, until a sentence's length is known. */
         const val LETTERS = 15
-        /** Softer than this is silence. */
-        const val QUIET = 300
     }
 }

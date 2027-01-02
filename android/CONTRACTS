@@ -290,3 +290,7 @@ Annotate MUST have no arbitrary session cutoff. A genuine OS/service/projection/
 
 @cc [owner:OctavianTocan,label:android] optional-native-cursor-and-literal-layouts
 The optional independently drawn G/H/B cursor nub MUST default off, leave ordinary tap, glide, gestures and accessible editing actions unchanged, claim only a deliberate movement after a short pause in its actual current face geometry and use the same current eligible editor for each cursor step. It never writes text, steals fast glides, or claims protected/ineligible layouts. Extra explicit literal layouts MUST show actual native rows/held characters, preserve existing primary/secondary model choices and automatic defaults, and never describe a literal layout as a supported correction model. Explicit held accent choices remain protected. Source: Tavi, adopt useful ideas from 1-key independently, 2027-01-01. Host fixture and source obligations do not establish physical touch accuracy.
+
+@cc [owner:OctavianTocan,label:android] voices-for-apps
+h4x MUST offer its downloaded reading voices to other apps as an Android speech engine, and only those that are wholly on the phone. The engine MUST NOT speak through another engine, and h4x's own reading MUST NOT ask h4x's engine, also where it is the phone's chosen one.
+Source: Tavi, Hex's voices for Reader's read-aloud, 2027-01-02.
