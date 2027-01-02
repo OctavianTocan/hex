@@ -3,7 +3,7 @@ package ly.anoma.hex.verify
 import android.os.Build
 import android.view.inputmethod.EditorInfo
 import android.text.InputType
-import ly.anoma.hex.speech.KeyboardLetters
+import ly.anoma.hex.keyboard.KeyboardLetters
 import ly.anoma.hex.typing.KeyGrid
 import ly.anoma.hex.typing.KeyPoint
 import ly.anoma.hex.typing.KeyRect
