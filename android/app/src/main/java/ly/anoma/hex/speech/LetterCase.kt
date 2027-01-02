@@ -20,7 +20,7 @@ internal object LetterCase {
     fun upper(c: Char, language: String?): Char = when {
         c == 'i' && turkish(language) -> 'İ'
         language == "ko" -> HangulComposer.shifted(c)
-        ExpandedIndic.applies(language) -> ExpandedIndic.shifted(c)
+        language!=null&&ExpandedIndic.applies(language) -> ExpandedIndic.shifted(language,c)
         else -> c.uppercaseChar()
     }
 
