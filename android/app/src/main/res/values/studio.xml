@@ -369,4 +369,6 @@
     <string name="trace_legend">A kind of mistake compares what was typed with what replaced it. It doesn’t prove which one you meant. Hold reserves a gap for the next word. Pad adds a space. Advance crosses an existing separator. Unverified means the editor did not confirm the expected result immediately. Save only to a private location.</string>
     <string name="layout_basic_kana">Basic local romaji to kana, with a small built-in kanji conversion list. No ranked Japanese dictionary or glide.</string>
     <string name="layout_basic_telex">Local Telex composition and native held letters. No ranked vocabulary or glide model.</string>
+    <string name="own_photo_contrast">Keep photo text readable</string>
+    <string name="own_photo_contrast_help">Uses only the selected local photo. Adds as little extra theme fade and key opacity as needed to preserve contrast; your saved fade remains the minimum.</string>
 </resources>

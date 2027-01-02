@@ -369,4 +369,6 @@
     <string name="voice_system_pressure">Android indica memoria insuficiente. Vuelve a intentar %1$s más tarde.</string>
     <string name="layout_basic_kana">Conversión local básica de romaji a kana, con una pequeña lista de kanji. Sin diccionario japonés ordenado ni escritura por deslizamiento.</string>
     <string name="layout_basic_telex">Composición Telex local y letras nativas manteniendo pulsado. Sin vocabulario ordenado ni modelo de deslizamiento.</string>
+    <string name="own_photo_contrast">Mantener legible el texto sobre la foto</string>
+    <string name="own_photo_contrast_help">Solo usa la foto local seleccionada. Aumenta lo mínimo necesario el fundido del tema y la opacidad de las teclas; el fundido guardado sigue siendo el mínimo.</string>
 </resources>

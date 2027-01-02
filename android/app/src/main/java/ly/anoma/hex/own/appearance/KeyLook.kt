@@ -132,6 +132,9 @@ internal class KeyLook(private val context: Context) {
     var sceneThroughKeys by setting("sceneThroughKeys", true)
     /** A newly picked photo lies behind the keys, also when one did before. */
     fun photo() = change { putInt("ground", Ground.Photo.ordinal); putLong("photo", System.currentTimeMillis()) }
+    val photoStamp get()=saved.getLong("photo",0L)
+    /** Optional local photo readability. Leaves the selected photo and fade intact. */
+    var photoContrast by setting("photoContrast", false)
     /** How much of the theme's colour lies over the photo, in percent. */
     var veil: Int
         get() = saved.getInt("veil", 45).coerceIn(VEILS)

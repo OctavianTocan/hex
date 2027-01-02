@@ -129,7 +129,17 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val pictureHeight=rows*ROW+5f+railBand
     val painters=railPainters(look,rails,icons,phone.icons)
     val hint=context.getString(R.string.keyboard_hint_hold)
-    val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
+    val photoBitmap = if(ground==Ground.Photo)Backdrop.photo(context)else null
+    val photo=remember(photoBitmap){photoBitmap?.asImageBitmap()}
+    val photoBounds=remember(photoBitmap,sample.photoContrast,Themes.changes){
+        if(photoBitmap!=null&&sample.photoContrast)Backdrop.photoBounds(context)?:PhotoContrast.Bounds.All else null
+    }
+    val photoBase=if(borders)colours.keyboard else colours.bare
+    val photoQuiet=overrideKeys?.quiet?:colours.quiet
+    val photoDecision=remember(photoBounds,photoBase,colours.ink,colours.quiet,filledInk,photoQuiet,veil){
+        photoBounds?.let{PhotoContrast.resolve(photoBase,it,Backdrop.photoInks(photoBase,colours.ink,colours.quiet,filledInk.toArgb(),photoQuiet),veil*255/100)}
+    }
+    val photoCaps=remember(photoDecision,filledInk,photoQuiet){mutableMapOf<Int,Int>()}
     val backgroundPainter = remember(sample.scene, sample.sceneStrength, colours, borders, ink) {
         BackgroundPainter(sample.scene,if(borders)colours.keyboard else colours.bare,ink.toArgb(),colours.accent,sample.sceneStrength,!borders,vivid=borders)
     }
@@ -202,7 +212,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             Ground.Gradient -> drawRect(Brush.linearGradient(listOf(base, Color(ColorUtils.blendARGB(base.toArgb(), colours.accent, sample.gradient / 100f)))))
             Ground.Photo -> {
                 photo?.let { drawCovering(it) }
-                drawRect(base, alpha = if (photo == null) 1f else veil / 100f)
+                drawRect(base, alpha = if (photo == null) 1f else photoDecision?.let{it.alpha/255f}?:veil/100f)
             }
         }
         drawIntoCanvas { backgroundPainter.draw(it.nativeCanvas,0f,0f,size.width,size.height,sceneTime.floatValue,motion.takeIf{BackgroundFrames.moving(context,sample.scene,sample.scenePaused)},android.os.SystemClock.uptimeMillis()) }
@@ -224,8 +234,11 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             if (framed || pill) {
                 val tall = if (pill) minOf(box.height, PILL * whole) else box.height
                 val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
-                val through = SceneContrast.capFor(sample.scene,sample.sceneStrength,sample.sceneThrough,ground==Ground.Photo,
-                    colour,filledInk.toArgb(),(overrideKeys?.quiet ?: colours.quiet))/255f
+                val scene=sample.scene!=BackgroundScene.Off&&sample.sceneStrength>0
+                val alpha=if(photoDecision!=null&&!scene&&(colour ushr 24)==255){
+                    photoCaps[colour]?:Backdrop.capAlpha(sample.scene,sample.sceneStrength,sample.sceneThrough,true,colour,filledInk.toArgb(),photoQuiet,photoDecision.backing).also{if(photoCaps.size<16)photoCaps[colour]=it}
+                }else Backdrop.capAlpha(sample.scene,sample.sceneStrength,sample.sceneThrough,ground==Ground.Photo,colour,filledInk.toArgb(),photoQuiet,photoDecision?.backing)
+                val through=alpha/255f
                 val shown = Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }
                 val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && framed) 0.7f * whole * amount else 0f
                 val cut = if (honey) Silhouette.Hexagon else if (pill || round && special) Silhouette.Capsule else silhouette

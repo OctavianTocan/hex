@@ -87,7 +87,8 @@ internal data class KeySample(
     val scene: BackgroundScene = BackgroundScene.Off, val sceneSpeed: Int = 100, val sceneStrength: Int = 75,
     val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off,
     val phone: PhoneSample = PhoneSample(),val rails:RailSample=RailSample(),
-    val buddyMicrophone:Boolean=false,val buddyTypingEffects:Boolean=true,val buddyMicrophoneMotion:Boolean=true
+    val buddyMicrophone:Boolean=false,val buddyTypingEffects:Boolean=true,val buddyMicrophoneMotion:Boolean=true,
+    val photoContrast:Boolean=false
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -127,6 +128,15 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var scenePaused by remember(revision){mutableStateOf(look.scenePaused)}
     var sceneThrough by remember(revision){mutableStateOf(look.sceneThroughKeys)}
     var veil by remember(revision) { mutableIntStateOf(look.veil) }
+    val photoContrast=remember(revision){look.photoContrast}
+    val photoStamp=remember(revision){look.photoStamp}
+    LaunchedEffect(ground,photoContrast,photoStamp){
+        if(ground==Ground.Photo&&photoContrast&&withContext(Dispatchers.IO){Backdrop.preparePhotoContrast(activity)}){
+            // Analysis completed for the exact selected private photo. Redress
+            // once so the real keyboard and settings picture use its bounds.
+            if(look.photoContrast)Themes.redress(activity)
+        }
+    }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
         if (picked != null) scope.launch { if (withContext(Dispatchers.IO) { Backdrop.keep(activity, picked) }) look.photo() }
@@ -301,6 +311,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 ly.anoma.hex.Available(ground == Ground.Photo,stringResource(R.string.settings_need_photo)) { Card {
                     Entry(stringResource(R.string.own_background_another), action = pick)
                     Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }, default = 45) { look.veil = veil }
+                    Rule(); Toggle(stringResource(R.string.own_photo_contrast),stringResource(R.string.own_photo_contrast_help),photoContrast,default=false){look.photoContrast=it}
                 } }
                 ly.anoma.hex.Available(ground == Ground.Gradient,stringResource(R.string.settings_need_gradient)) { Card {
                     Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }, default = 32) { look.gradient = gradient }
