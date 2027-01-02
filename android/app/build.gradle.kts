@@ -279,7 +279,7 @@ val previewChannel = providers.gradleProperty("hexPreviewChannel").orNull
 // Temporary annotation sharing is absent in normal builds until the exact
 // reviewed owned endpoint is available. Never embed a private upload key.
 val annotationShareOrigin=providers.gradleProperty("ownAnnotationShareOrigin").orNull.orEmpty()
-check(annotationShareOrigin.isEmpty()||annotationShareOrigin=="https://159-195-246-182.sslip.io/annotation-share/"){"Use the exact reviewed own annotation share endpoint."}
+check(annotationShareOrigin.isEmpty()||annotationShareOrigin=="https://h4x-annotation-share.octa-i.workers.dev/"){"Use the exact reviewed own annotation share endpoint."}
 val feedbackKey = providers.gradleProperty("hexFeedbackKey").orNull?.trim().orEmpty()
 check(feedbackKey.isEmpty() || Regex("bh_pub_[0-9a-f]{64}").matches(feedbackKey)) { "hexFeedbackKey must be a Bellhop report key (bh_pub_…)" }
 

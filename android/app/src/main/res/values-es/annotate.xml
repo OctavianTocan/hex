@@ -55,9 +55,9 @@
     <string name="annotate_temporary_link">Enlace temporal de anotación</string>
     <string name="annotate_link_unavailable">No se ha configurado la compartición en línea en esta versión. Puedes compartir el ZIP local completo.</string>
     <string name="annotate_auto_upload">Subir automáticamente las anotaciones finalizadas</string>
-    <string name="annotate_auto_upload_note">Crea un enlace público temporal para el ZIP completo al finalizar. Cualquier persona con el enlace puede descargarlo hasta que caduque. La anotación original se conserva en este teléfono.</string>
+    <string name="annotate_auto_upload_note">Tras autorizar este dispositivo, crea un enlace público para el ZIP completo al finalizar. Cualquier persona con el enlace puede descargarlo durante 24 horas. La anotación original se conserva en este teléfono.</string>
     <string name="annotate_link_expiry">Duración del enlace</string>
-    <string name="annotate_link_expiry_note">Se aplica a los enlaces nuevos. Los enlaces existentes conservan su caducidad original.</string>
+    <string name="annotate_link_expiry_note">Los enlaces nuevos siempre caducan 24 horas después de completar la subida.</string>
     <string name="annotate_expiry_hour">1 hora</string>
     <string name="annotate_expiry_six_hours">6 horas</string>
     <string name="annotate_expiry_day">24 horas</string>
@@ -70,7 +70,7 @@
     <string name="annotate_link_expired">Este enlace ha caducado. Crea uno nuevo.</string>
     <string name="annotate_link_busy">El servicio temporal está ocupado. Tu ZIP local está a salvo; inténtalo de nuevo.</string>
     <string name="annotate_link_space">El servicio temporal ha alcanzado su límite de almacenamiento. Tu ZIP local está a salvo.</string>
-    <string name="annotate_link_size">Este ZIP es demasiado grande para compartirlo en línea. Comparte el ZIP local.</string>
+    <string name="annotate_link_size">El proveedor de almacenamiento rechazó una parte del ZIP. Tu ZIP local está a salvo: inténtalo de nuevo o compártelo localmente.</string>
     <string name="annotate_zip_failed">No se ha podido preparar el ZIP completo. Tu anotación sigue en este teléfono.</string>
     <string name="annotate_link_paused">Se ha pausado la subida automática. Tu anotación es local; vuelve a intentarlo si quieres un enlace.</string>
     <string name="annotate_link_failed">No se ha podido crear el enlace temporal. Tu grabación está a salvo en el teléfono; inténtalo de nuevo.</string>
@@ -91,4 +91,15 @@
     <string name="annotate_pen_away_hold">Lápiz activo. Toca para guardarlo o mantén pulsado para dibujar y suelta para volver a la aplicación.</string>
     <string name="annotate_pen_holding">Dibujando mientras mantienes pulsado. Suelta para volver a la aplicación.</string>
     <string name="annotate_pen_how">Abre los controles de anotación. Toca el lápiz para mantenerlo activo; mantenlo pulsado para dibujar y suelta para volver a la aplicación. Los subtítulos se desvanecen cuando no llegan palabras nuevas.</string>
+    <string name="annotate_upload_credential">Acceso de subida</string>
+    <string name="annotate_enrollment_checking">Comprobando este dispositivo…</string>
+    <string name="annotate_enrollment_ready">Este dispositivo está autorizado para subir anotaciones.</string>
+    <string name="annotate_enrollment_needed">Introduce tu invitación de un solo uso para autorizar este teléfono a subir las anotaciones finalizadas. Los enlaces de descarga no requieren inicio de sesión.</string>
+    <string name="annotate_invitation">Invitación de un solo uso</string>
+    <string name="annotate_enroll">Autorizar este dispositivo</string>
+    <string name="annotate_enrolling">Autorizando…</string>
+    <string name="annotate_enrollment_failed">No se completó la autorización. Comprueba la invitación e inténtalo de nuevo; puedes usar la misma.</string>
+    <string name="annotate_enrollment_again">Introducir otra invitación</string>
+    <string name="annotate_link_credential">Este dispositivo necesita acceso de subida. Introduce tu invitación de un solo uso en los ajustes de Anotar; el ZIP local está a salvo.</string>
+    <string name="annotate_link_session_expired">La subida a la nube sin finalizar ha caducado. Inténtalo de nuevo para comenzar una nueva subida desde el ZIP local.</string>
 </resources>

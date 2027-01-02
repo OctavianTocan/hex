@@ -59,9 +59,9 @@
     <string name="annotate_temporary_link">Temporary annotation link</string>
     <string name="annotate_link_unavailable">Online sharing is not configured in this build. You can still share the complete local ZIP.</string>
     <string name="annotate_auto_upload">Upload finished annotations automatically</string>
-    <string name="annotate_auto_upload_note">Make an expiring public link for the complete ZIP when you finish. Anyone with the link can download it until it expires. The original annotation remains on this phone.</string>
+    <string name="annotate_auto_upload_note">After this device is enrolled, make a public link for the complete ZIP when you finish. Anyone with the link can download it for 24 hours. The original annotation remains on this phone.</string>
     <string name="annotate_link_expiry">Link lifetime</string>
-    <string name="annotate_link_expiry_note">For new links. Existing links keep their original expiry.</string>
+    <string name="annotate_link_expiry_note">New links always expire 24 hours after upload completes.</string>
     <string name="annotate_expiry_hour">1 hour</string>
     <string name="annotate_expiry_six_hours">6 hours</string>
     <string name="annotate_expiry_day">24 hours</string>
@@ -74,7 +74,7 @@
     <string name="annotate_link_expired">This link has expired. Create a new one.</string>
     <string name="annotate_link_busy">The temporary sharing service is busy. Your local ZIP is safe; try again.</string>
     <string name="annotate_link_space">The temporary sharing service has reached its storage limit. Your local ZIP is safe.</string>
-    <string name="annotate_link_size">This ZIP is too large for online sharing. Share the local ZIP instead.</string>
+    <string name="annotate_link_size">The storage provider refused a part of this ZIP. Your local ZIP is safe; retry or share it locally.</string>
     <string name="annotate_zip_failed">Could not prepare the complete ZIP. Your annotation remains on this phone.</string>
     <string name="annotate_link_paused">Automatic upload was paused. Your annotation is local; retry if you want a link.</string>
     <string name="annotate_link_failed">The temporary link could not be created. Your recording is safe locally; try again.</string>
@@ -95,4 +95,15 @@
     <string name="annotate_pen_away_hold">Pen is out. Tap to put it away, or hold to draw and release to return to the app.</string>
     <string name="annotate_pen_holding">Drawing while held. Release to return to the app.</string>
     <string name="annotate_pen_how">Open the annotation controls. Tap the pen to keep it active; hold it and draw, then release to return to the app. Live captions fade when no new words arrive.</string>
+    <string name="annotate_upload_credential">Upload access</string>
+    <string name="annotate_enrollment_checking">Checking this device…</string>
+    <string name="annotate_enrollment_ready">This device is enrolled for annotation uploads.</string>
+    <string name="annotate_enrollment_needed">Enter your one-time invitation to allow this phone to upload finished annotations. Download links do not require a login.</string>
+    <string name="annotate_invitation">One-time invitation</string>
+    <string name="annotate_enroll">Enroll this device</string>
+    <string name="annotate_enrolling">Enrolling…</string>
+    <string name="annotate_enrollment_failed">Enrollment did not complete. Check the invitation and retry; it is safe to retry the same one.</string>
+    <string name="annotate_enrollment_again">Enter another invitation</string>
+    <string name="annotate_link_credential">This device needs upload access. Enter your one-time invitation in Annotate settings; the local ZIP is safe.</string>
+    <string name="annotate_link_session_expired">The unfinished cloud upload expired. Retry to start a new upload from the safe local ZIP.</string>
 </resources>

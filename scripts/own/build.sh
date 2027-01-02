@@ -32,7 +32,7 @@ else [ -f "$previous" ] || stop "The list of earlier versions can't be fetched."
 python3 -I "$own/changelog.py" "$code" "$name" < "$previous" > "$root/android/$history"
 bash "$own/ears.sh"
 ears=app/build/generated/own-ears/arm64-v8a
-ask=(-PhexFeedbackKey= -PownBuild="$code" -PownName="$name" -PownServer="$address" -PownChangelog=true -PownEars=true assembleOwn)
+ask=(-PhexFeedbackKey= -PownBuild="$code" -PownName="$name" -PownServer="$address" -PownChangelog=true -PownEars=true -PownAnnotationShareOrigin=https://h4x-annotation-share.octa-i.workers.dev/ assembleOwn)
 if [ -z "${builder:-}" ]; then
   (cd "$root/android" && ./gradlew --console=plain -q -Dorg.gradle.java.home="$JAVA_HOME" "${ask[@]}")
 else
