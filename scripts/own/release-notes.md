@@ -1,2 +1,2 @@
-after: 29981562
-- New: Customize the suggestion strip's text size, space around words and how long words fit (shrink, narrow, both orders or cut off). Minimum text size and letter width are adjustable where they apply; bigger words stay within the existing strip, and the usual settings stay the same. The live sample and keyboard appearance previews use the selected font and the same fitting rules, including the optional More suggestions arrow.
+after: 29981579
+- Fixed: A temporary memory shortage while opening a chosen dictation model no longer immediately discards the recording. Keep speaking; when you finish, H4X can try the same selected model once using freshly measured memory. Active recordings protect their prepared model from idle/hidden-window eviction, and replacing an old model allows Android's memory accounting to settle. If your device still cannot load it, you get the actual memory error rather than a silent substitute.

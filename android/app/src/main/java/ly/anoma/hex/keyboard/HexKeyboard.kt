@@ -1112,13 +1112,14 @@ class HexKeyboard : InputMethodService() {
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or
     // the bar with Labs › Keyboard › Open as the voice bar on.
     override fun onWindowHidden() { leaveEditor(fieldGone = false); borrowed = false; collapsed = opensCollapsed(); if (onSwitch()) { switcher.closed(); feedback.staysOnHex = true }; ly.anoma.hex.own.Language.leaveAll(); ly.anoma.hex.own.KeySounds.leave(); annotated?.leave(); super.onWindowHidden() }
-    // The speech model is a few hundred MB while loaded; give it back on memory pressure or background/hidden trim
-    // (Android 14+ delivers TRIM_MEMORY_UI_HIDDEN and TRIM_MEMORY_BACKGROUND rather than RUNNING_*).
+    // Hidden alone is no reason to evict a ready model. Actual pressure/background trims
+    // ask the model's worker, which protects any ongoing or queued recording.
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_RUNNING_LOW) SpeechModel.releaseSoon()
-        // Hidden alone is no reason: the keyboard comes back in a moment.
-        if (level >= TRIM_MEMORY_BACKGROUND || level in TRIM_MEMORY_RUNNING_LOW until TRIM_MEMORY_UI_HIDDEN) ly.anoma.hex.own.Language.freeAll()
+        if (level >= TRIM_MEMORY_BACKGROUND || level in TRIM_MEMORY_RUNNING_LOW until TRIM_MEMORY_UI_HIDDEN) {
+            SpeechModel.releaseSoon()
+            ly.anoma.hex.own.Language.freeAll()
+        }
     }
     override fun onDestroy() {
         abandonPostReview(false)

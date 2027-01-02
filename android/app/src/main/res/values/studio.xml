@@ -233,6 +233,7 @@
     <string name="tonette_results">%1$d matching sounds</string>
     <string name="model_not_installed">%1$s is selected but needs a download.</string>
     <string name="model_voice_memory">%1$s needs %3$d MiB free. Android reports %2$d MiB.</string>
+    <string name="voice_memory_retry_on_finish">Low on memory. Keep speaking; retrying the same model when you finish.</string>
     <string name="voice_system_pressure">Android reports low memory. Try %1$s again later.</string>
     <string name="voice_architecture">This version cannot run %1$s. Choose another model.</string>
     <string name="voice_allocation">Memory allocation failed while opening %1$s.</string>

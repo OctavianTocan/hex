@@ -71,7 +71,7 @@ internal object ModelMemory {
      */
     fun recover(required:Long,force:Boolean,current:()->Boolean,measure:()->Snapshot,
                 request:(Long)->List<CompletableFuture<Boolean>>,
-                now:()->Long=System::nanoTime,pause:(Long)->Unit={Thread.sleep(it)}):Outcome{
+                now:()->Long=System::nanoTime,pause:(Long)->Unit={Thread.sleep(it)},settleOwn:Boolean=false):Outcome{
         val start=now();val before=measure();var after=before
         fun outcome(ok:Boolean,requested:Int=0,released:Int=0,canceled:Boolean=false)=
             Outcome(ok,before,after,requested,released,((now()-start)/1_000_000L).coerceAtLeast(0),canceled)
@@ -87,7 +87,9 @@ internal object ModelMemory {
             val freed=completed()
             if(after.admits(required)&&(!force||freed>0||after.available>before.available))
                 return outcome(true,pending.size,freed)
-            if(now()>=deadline||pending.all{it.isDone}&&freed==0)return outcome(false,pending.size,freed)
+            // Native release and Android accounting need not settle on the same thread.
+            // Wait even with no sibling requests only after an actual own release or failed allocation.
+            if(now()>=deadline||!settleOwn&&pending.all{it.isDone}&&freed==0)return outcome(false,pending.size,freed)
             try{pause(STEP_MS)}catch(_:InterruptedException){Thread.currentThread().interrupt();return outcome(false,pending.size,freed,true)}
         }
     }
@@ -95,7 +97,7 @@ internal object ModelMemory {
     /** Called only by already-running model workers, never wait on the input/UI thread.
      * [kind] excludes its own native session. No disk, file, preference, microphone or other app changes. */
     fun room(context:Context,kind:Kind,required:Long,force:Boolean=false,current:()->Boolean={true},
-             consent:KeyboardStats.Session?=null):Boolean{
+             consent:KeyboardStats.Session?=null,settleOwn:Boolean=false):Boolean{
         val first=snapshot(context)
         if(!current())return false
         if(!force&&first.admits(required))return true
@@ -109,7 +111,7 @@ internal object ModelMemory {
                 // idle writers (or next-word model) can release without waiting on this one.
                 addAll(Language.requestIdleReclaims(deadline,current))
             }
-        })
+        },settleOwn=settleOwn)
         if(consent!=null&&!PrivateTyping.on(context))KeyboardStats.event(consent,"Model memory",kind.name,
             when{result.canceled->"Canceled";result.allowed->"Retry admitted";else->"Still insufficient"},
             result.elapsedMs,details=mapOf("requiredMiB" to required/1_048_576,

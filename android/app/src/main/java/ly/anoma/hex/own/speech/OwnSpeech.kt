@@ -49,7 +49,7 @@ internal object OwnSpeech {
         if (admits(info, model)) return
         val reason = if (info.lowMemory) ly.anoma.hex.R.string.voice_system_pressure
             else ly.anoma.hex.R.string.model_voice_memory
-        throw SpeechUnavailable(context.getString(reason, model.name, info.availMem / 1_048_576, required / 1_048_576 + 1),pressure=true)
+        throw SpeechUnavailable(context.getString(reason, model.name, info.availMem / 1_048_576, required / 1_048_576 + 1),pressure=true,canRetryMemory=info.totalMem>required)
     }
 
     fun open(context: Context, model: Model, threads: Int): Boolean {

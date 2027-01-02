@@ -31,6 +31,7 @@ internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end
     var stats: ly.anoma.hex.own.TypingStats.Consent? = null
     var reused = false
     val job = nextDecodeJob()
+    val memoryRetry=PinnedMemoryRetry()
     var memoryLease:AutoCloseable?=null
     fun releaseMemoryLease(){memoryLease?.close();memoryLease=null}
     val signal = CaptureSignal()
@@ -38,7 +39,7 @@ internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end
     @Volatile var cancelled = false
         set(value) {
             field = value
-            if (value) { signal.stop();releaseMemoryLease() }
+            if (value) { signal.stop();memoryRetry.close();releaseMemoryLease() }
         }
     /** The keyboard's field went away: its notes aren't shown in the next one. */
     var left = false
