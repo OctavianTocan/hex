@@ -61,7 +61,7 @@ internal object KeyboardLetters {
     const val ARABIC_DIGITS = "١٢٣٤٥٦٧٨٩٠"
 
     /** The digits a layout's ?123 page and number row draw and type: Arabic's own for العربية, else 1 to 0. */
-    fun digits(layoutCode: String) = when { layoutCode == "ar" -> ARABIC_DIGITS; ExpandedArabic.applies(layoutCode) -> ExpandedArabic.DIGITS; else -> DIGITS }
+    fun digits(layoutCode: String) = when { layoutCode == "ar" -> ARABIC_DIGITS; ExpandedArabic.applies(layoutCode) -> ExpandedArabic.DIGITS; ExpandedIndic.applies(layoutCode) -> ExpandedIndic.DIGITS; else -> DIGITS }
 
     /** The letters' key for Labs › Keyboard › Compact German layout. Only the keys and their holds use it; the
      * typing model, suggestions and autocorrect stay German's ("de"). */
@@ -73,7 +73,7 @@ internal object KeyboardLetters {
     /** The number row's digits, in the order Gboard's row 1 holds them. */
     const val DIGITS = "1234567890"
 
-    fun rows(layoutCode: String) = rows[layoutCode] ?: ExpandedLatin.rows(layoutCode) ?: rows.getValue("en")
+    fun rows(layoutCode: String) = rows[layoutCode] ?: ExpandedLatin.rows(layoutCode) ?: ExpandedIndic.rows(layoutCode) ?: rows.getValue("en")
 
     /** Row 1's digits, 1 to 0 on its first ten keys, as Gboard draws and holds them. [digits] is the layout's
      * own set ([digits]), so Arabic's keys hold ٧ where English's hold 7. */

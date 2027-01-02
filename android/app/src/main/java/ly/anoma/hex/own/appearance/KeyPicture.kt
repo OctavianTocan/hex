@@ -318,8 +318,8 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                 val hintAt = Offset(at.x + bounds.width - 3.35f * whole - inset, at.y + .45f * whole)
                 write(measurer, hint.toString(), hintAt to Size(2.6f * whole, 2.8f * whole),
                     TextStyle(color = hintInk, fontFamily = hintFont, fontSize = (2.1f * whole).toSp()))
-                written("$glyph", at.copy(y = at.y + .55f * whole) to bounds, minOf(5f, 615f / letters), tone)
-            } else written("$glyph", place, 5f, tone)
+                written(ly.anoma.hex.keyboard.ExpandedIndic.display("$glyph"), at.copy(y = at.y + .55f * whole) to bounds, minOf(5f, 615f / letters), tone)
+            } else written(ly.anoma.hex.keyboard.ExpandedIndic.display("$glyph"), place, 5f, tone)
         }
         var row = 0
         page.digits?.let { digits ->

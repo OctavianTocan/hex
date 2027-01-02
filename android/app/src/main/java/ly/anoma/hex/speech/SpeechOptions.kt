@@ -37,7 +37,8 @@ internal enum class Spoken(val code: String, val label: String, val hasModel: Bo
     Ukrainian("uk", "Українська", hasModel = false), Bulgarian("bg", "Български", hasModel = false),
     Macedonian("mk", "Македонски", hasModel = false), Serbian("sr", "Српски (ћирилица)", hasModel = false),
     Hebrew("he", "עברית", hasModel = false), Persian("fa", "فارسی", hasModel = false),
-    Urdu("ur", "اردو", hasModel = false), Vietnamese("vi", "Tiếng Việt (Telex)", hasModel = false);
+    Urdu("ur", "اردو", hasModel = false), Vietnamese("vi", "Tiếng Việt (Telex)", hasModel = false),
+    Hindi("hi", "हिन्दी", hasModel = false), Marathi("mr", "मराठी", hasModel = false), Nepali("ne", "नेपाली", hasModel = false);
 
     // Whisper calls Bokmål "no"; the keyboard and its model use BCP 47 "nb".
     val layoutCode get() = if (this == Norwegian) "nb" else code

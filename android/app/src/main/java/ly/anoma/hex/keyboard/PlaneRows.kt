@@ -123,7 +123,7 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
                 }
                 // SwiftKey layout's {&= page has a Tab key, which types a tab.
                 val k = if (tab) caps.cap(context.getString(R.string.keyboard_tab_label), context.getString(R.string.keyboard_tab), modifier, 15f, click)
-                    else caps.cap(cased(c), cased(c), click = click)
+                    else caps.cap(ExpandedIndic.display(cased(c)), ExpandedIndic.display(cased(c)), click = click)
                 if (tab) k.textEntry = false
                 if (edges != null) {
                     row.vertical[k] = personal.vertical(c)
@@ -267,7 +267,7 @@ internal fun KeyPlaneView.shiftDescription(page: KeyboardPage) = context.getStri
 /** Shift changed and nothing else: new labels on the same keys. */
 internal fun KeyPlaneView.relabel(page: KeyboardPage) {
     for ((key, group) in groups) key.label?.text = if (page.shifted) group.uppercase() else group
-    for ((c, key) in caseKeys) { val text = cased(c); key.label?.text = text; key.contentDescription = text }
+    for ((c, key) in caseKeys) { val text = ExpandedIndic.display(cased(c)); key.label?.text = text; key.contentDescription = text }
     shiftIcon?.setImageResource(shiftIconFor(page))
     (shiftIcon?.parent?.parent as? View)?.contentDescription = shiftDescription(page)
 }
