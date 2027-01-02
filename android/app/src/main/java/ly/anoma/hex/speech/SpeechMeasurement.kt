@@ -4,7 +4,7 @@ import ly.anoma.hex.own.KeyboardStats
 
 /** Per-original-eligible keyboard take, never a permission to insert or persist content.
  * Export only fixed stage names and bounded aggregate timings/counters; no words/audio/editor. */
-internal class SpeechMeasurement(private val session:KeyboardStats.Session?,val id:Long=KeyboardStats.id(), val outcome:DictationOutcome?=null, private val keyboard:Boolean=true) {
+internal class SpeechMeasurement(private val session:KeyboardStats.Session?,val id:Long=KeyboardStats.id(), val outcome:SpeechOutcomeMetrics?=null, private val keyboard:Boolean=true) {
     enum class Stop { Unspecified, ExplicitFinish, SpeechEnd, AudioReadEnded, AudioReadError, Limit, Muted, ModelUnavailable, PermissionDenied, CaptureFailure, Canceled, ServiceInterrupted }
     enum class Work { PreviewQueued, PreviewStarted, PreviewComputeMs, PreviewObsolete, PreviewEmpty, PreviewFailed, PrefixSettled, ExactPreviewPrepared, ExactPreviewReused, FinalFullDecode, FinalTailDecode, FinalTailRejected }
     private val work=LongArray(Work.entries.size)
@@ -22,15 +22,15 @@ internal class SpeechMeasurement(private val session:KeyboardStats.Session?,val 
     @Synchronized fun outcomeStop(details:Map<String,Long> = emptyMap()){
         if(outcomeStopped)return
         outcomeStopped=true
-        outcome?.stage(DictationOutcome.Stage.CaptureStopped,details+("stop_${stop.name}" to 1L))
+        outcome?.stage(SpeechOutcomeMetrics.Stage.CaptureStopped,details+("stop_${stop.name}" to 1L))
     }
     @Synchronized fun terminal(result:String,details:Map<String,Long> = emptyMap()){
         if(ended)return;ended=true
         outcomeStop(details)
         when(result){
-            "failed"->outcome?.finish(DictationOutcome.End.Failed)
-            "no speech"->outcome?.finish(DictationOutcome.End.Empty)
-            "canceled","canceled pending decode","service interrupted"->outcome?.finish(DictationOutcome.End.Canceled)
+            "failed"->outcome?.finish(SpeechOutcomeMetrics.End.Failed)
+            "no speech"->outcome?.finish(SpeechOutcomeMetrics.End.Empty)
+            "canceled","canceled pending decode","service interrupted"->outcome?.finish(SpeechOutcomeMetrics.End.Canceled)
         }
         event("capture terminal $result",details+("stop_${stop.name}" to 1L)+Work.entries.associate{"work_${it.name}" to work[it.ordinal]})
     }

@@ -29,7 +29,7 @@ import ly.anoma.hex.own.MeetingRules.Control
 import ly.anoma.hex.own.MeetingRules.Hold
 import ly.anoma.hex.own.MeetingRules.RATE
 import ly.anoma.hex.speech.SpeechModel
-import ly.anoma.hex.speech.DictationOutcome
+import ly.anoma.hex.speech.SpeechOutcomeMetrics
 
 /** Records a meeting from the phone's microphone and writes its words, in a process of its own, so that nothing the keyboard does
  * ends it. It starts only from [MeetingStart] or [RecorderLaunchActivity], after a tap; it never starts itself again. One thread listens and one writes:
@@ -60,10 +60,10 @@ class MeetingService : Service() {
     private var discarding=false
     @Volatile private var outcomeToken:String?=null
     @Volatile private var outcomeStop="stopUser"
-    private fun outcome(stage:DictationOutcome.Stage,details:Map<String,Long> = emptyMap(),said:MeetingWords.Said?=null){
+    private fun outcome(stage:SpeechOutcomeMetrics.Stage,details:Map<String,Long> = emptyMap(),said:MeetingWords.Said?=null){
         RecordingOutcomes.send(this,outcomeToken,stage=stage,model=said?.model.orEmpty(),language=said?.language.orEmpty(),details=details+said?.metrics.orEmpty())
     }
-    private fun outcomeEnd(end:DictationOutcome.End,details:Map<String,Long> = emptyMap()){
+    private fun outcomeEnd(end:SpeechOutcomeMetrics.End,details:Map<String,Long> = emptyMap()){
         RecordingOutcomes.send(this,outcomeToken,end=end,details=details);outcomeToken=null
     }
     private val guard=object:Runnable {
@@ -104,7 +104,7 @@ class MeetingService : Service() {
         held = store.lock()
         val new = store.create(System.currentTimeMillis())
         meeting=new
-        outcome(DictationOutcome.Stage.CaptureStarted,mapOf("recovery" to 0L,"transcriptEditable" to 0L))
+        outcome(SpeechOutcomeMetrics.Stage.CaptureStarted,mapOf("recovery" to 0L,"transcriptEditable" to 0L))
         if(android.provider.Settings.canDrawOverlays(this)){
             overlay=runCatching{RecordingOverlay(this,AnywhereAction.Meeting){ctx->RecorderDock(ctx,R.string.meeting_recording,{SystemClock.elapsedRealtime()-began},
                 {synchronized(monitor){control.holds.isNotEmpty()}},
@@ -138,7 +138,7 @@ class MeetingService : Service() {
             gaps = recovered, pendingReasons = emptySet())
         store.save(open)
         meeting = open
-        outcome(DictationOutcome.Stage.Recovery,mapOf("recovery" to 1L,"audioMs" to samples*1000/RATE,"transcriptEditable" to 0L))
+        outcome(SpeechOutcomeMetrics.Stage.Recovery,mapOf("recovery" to 1L,"audioMs" to samples*1000/RATE,"transcriptEditable" to 0L))
         gaps += recovered
         committed = samples; finished = true
         tell()
@@ -149,7 +149,7 @@ class MeetingService : Service() {
         val transition=synchronized(monitor) {
             val next = by(control)
             if (next == control) return
-            val transition=if(next.open!=control.open&&!next.stopping)if(next.open)DictationOutcome.Stage.Resume else DictationOutcome.Stage.Pause else null
+            val transition=if(next.open!=control.open&&!next.stopping)if(next.open)SpeechOutcomeMetrics.Stage.Resume else SpeechOutcomeMetrics.Stage.Pause else null
             boundary.changed(control, next)
             if(next.open!=control.open||next.stopping)meter.clear()
             control = next
@@ -256,7 +256,7 @@ class MeetingService : Service() {
         }
         // A discard is not deleted until both the audio writer and the transcript worker have finished.
         if(!synchronized(monitor){discarding})runCatching{save(MeetingState.Transcribing,synchronized(monitor){committed},System.currentTimeMillis(),error)}
-        outcome(DictationOutcome.Stage.CaptureStopped,mapOf("audioMs" to synchronized(monitor){committed}*1000/RATE,
+        outcome(SpeechOutcomeMetrics.Stage.CaptureStopped,mapOf("audioMs" to synchronized(monitor){committed}*1000/RATE,
             (if(error!=null)"stopFailure" else outcomeStop) to 1L,"gapCount" to synchronized(monitor){gaps.size.toLong()}))
         synchronized(monitor){finished=true;monitor.notifyAll()}
         main.post{hideOverlay();tell();notifyAgain()}
@@ -309,7 +309,7 @@ class MeetingService : Service() {
                         if (to < 0) break
                         val said=words.write(file,done,to,measure=outcomeToken!=null)
                         store.append(id,MeetingRules.Line(done,to,said?.text.orEmpty()))
-                        outcome(DictationOutcome.Stage.SegmentSaved,mapOf("segments" to 1L,"audioMs" to (to-done)*1000/RATE,
+                        outcome(SpeechOutcomeMetrics.Stage.SegmentSaved,mapOf("segments" to 1L,"audioMs" to (to-done)*1000/RATE,
                             "recognizedWords" to 0L,"formattedWords" to 0L),said)
                         done = to
                     }
@@ -327,7 +327,7 @@ class MeetingService : Service() {
             }
         }
         val discard=synchronized(monitor){while(discarding&&!finished)monitor.wait();discarding}
-        if(discard){val deleted=runCatching{store.delete(id)}.isSuccess;outcomeEnd(if(deleted)DictationOutcome.End.RecordingDiscarded else DictationOutcome.End.RecordingPartial);main.post(::leave);return}
+        if(discard){val deleted=runCatching{store.delete(id)}.isSuccess;outcomeEnd(if(deleted)SpeechOutcomeMetrics.End.RecordingDiscarded else SpeechOutcomeMetrics.End.RecordingPartial);main.post(::leave);return}
         val stays=synchronized(monitor){yielding}
         val saved=runCatching {
             val samples = synchronized(monitor) { committed }
@@ -335,7 +335,7 @@ class MeetingService : Service() {
             meeting?.let(store::publish)
         }
         if (!stays && error == null) shrink(id)
-        outcomeEnd(if(stays||error!=null||saved.isFailure)DictationOutcome.End.RecordingPartial else DictationOutcome.End.RecordingSaved,
+        outcomeEnd(if(stays||error!=null||saved.isFailure)SpeechOutcomeMetrics.End.RecordingPartial else SpeechOutcomeMetrics.End.RecordingSaved,
             mapOf("audioMs" to synchronized(monitor){committed}*1000/RATE,"transcriptEditable" to 0L))
         main.post(::leave)
     }
@@ -353,7 +353,7 @@ class MeetingService : Service() {
     override fun onTimeout(startId: Int) { outcomeStop="stopTimeout";synchronized(monitor) { yielding = true; monitor.notifyAll() }; words?.stop() }
 
     private fun leave() {
-        outcomeEnd(DictationOutcome.End.RecordingInterrupted)
+        outcomeEnd(SpeechOutcomeMetrics.End.RecordingInterrupted)
         hideOverlay();runCatching{store.tell(null)}
         meeting=null;lease?.close();lease=null
         runCatching{held?.release()}
@@ -363,7 +363,7 @@ class MeetingService : Service() {
     /** The next meeting starts afresh, with the settings of its day and none of the model's memory. */
     override fun onDestroy() {
         super.onDestroy()
-        outcomeEnd(DictationOutcome.End.RecordingInterrupted)
+        outcomeEnd(SpeechOutcomeMetrics.End.RecordingInterrupted)
         main.removeCallbacksAndMessages(null);overlay?.close();lease?.close()
         Process.killProcess(Process.myPid())
     }

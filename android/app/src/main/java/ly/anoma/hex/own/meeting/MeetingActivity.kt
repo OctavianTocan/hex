@@ -364,7 +364,7 @@ class MeetingActivity : ComponentActivity() {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(null, uri)
         startActivity(Intent.createChooser(send, null))
-        RecordingOutcomes.shared(this,ly.anoma.hex.speech.DictationOutcome.Route.Meeting,mapOf((if(words)"shareWords" else "shareAudio") to 1L))
+        RecordingOutcomes.shared(this,ly.anoma.hex.speech.SpeechOutcomeMetrics.Route.Meeting,mapOf((if(words)"shareWords" else "shareAudio") to 1L))
     }
 
     companion object {

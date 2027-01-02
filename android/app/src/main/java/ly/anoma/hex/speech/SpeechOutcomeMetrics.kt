@@ -5,7 +5,7 @@ import ly.anoma.hex.own.TypingStats
 
 /** One bounded, content-free local outcome stream. A session is captured at the original request,
  * never re-acquired later. Only enum names, numeric counts and catalog model/language labels leave it. */
-internal class DictationOutcome(
+internal class SpeechOutcomeMetrics(
     private val performance: KeyboardStats.Session?,
     private val stats: TypingStats.Consent?,
     val id: Long = KeyboardStats.id(),
@@ -47,8 +47,8 @@ internal class DictationOutcome(
     companion object {
         private val privacyEpoch=java.util.concurrent.atomic.AtomicLong()
         fun privacyChanged(){privacyEpoch.incrementAndGet()}
-        fun start(route: Route, id: Long = KeyboardStats.id()): DictationOutcome? =
-            DictationOutcome(KeyboardStats.consent,TypingStats.consent,id,route).takeIf { it.active }?.also { it.stage(Stage.Request) }
+        fun start(route: Route, id: Long = KeyboardStats.id()): SpeechOutcomeMetrics? =
+            SpeechOutcomeMetrics(KeyboardStats.consent,TypingStats.consent,id,route).takeIf { it.active }?.also { it.stage(Stage.Request) }
     }
 }
 

@@ -94,13 +94,13 @@ internal class MicCapture(
         val eligibleKeyboard=place==DictationPlace.Keyboard&&options.mayLearn&&command==null&&mayLogHistory()
         val eligibleDetached=place==DictationPlace.QuickSettings&&command==null&&measureDetached()
         val outcome=when{
-            eligibleKeyboard->DictationOutcome.start(options.outcomeRoute)
-            eligibleDetached->DictationOutcome.start(DictationOutcome.Route.Detached)
+            eligibleKeyboard->SpeechOutcomeMetrics.start(options.outcomeRoute)
+            eligibleDetached->SpeechOutcomeMetrics.start(SpeechOutcomeMetrics.Route.Detached)
             else->null
         }
         val resolved = try { ly.anoma.hex.own.Models.resolve(context,options) }
         catch (error: ly.anoma.hex.own.SpeechUnavailable) {
-            outcome?.finish(DictationOutcome.End.Failed,mapOf("stop_ModelUnavailable" to 1L))
+            outcome?.finish(SpeechOutcomeMetrics.End.Failed,mapOf("stop_ModelUnavailable" to 1L))
             modelUnavailable = true
             publish(current(),error.reason)
             return false
@@ -197,7 +197,7 @@ internal class MicCapture(
     }
 
     /** Privacy changed while this explicit recording was active. Do not retain analytics for the take. */
-    fun retireOutcome() { (listOfNotNull(active)+queue).forEach{it.measurement?.outcome?.finish(DictationOutcome.End.Protected)} }
+    fun retireOutcome() { (listOfNotNull(active)+queue).forEach{it.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.Protected)} }
 
     /** Cancel the newest take only, including after the microphone has closed.
      * Earlier accepted takes still arrive in order. */
@@ -282,12 +282,12 @@ internal class MicCapture(
             val editorAt = System.nanoTime()
             val outcome=next.measurement?.outcome
             outcome?.model(next.spent?.modelUsed.orEmpty(),(next.written?:next.options).spoken.code)
-            if(ly.anoma.hex.own.PrivateTyping.on(context))outcome?.finish(DictationOutcome.End.Protected)
+            if(ly.anoma.hex.own.PrivateTyping.on(context))outcome?.finish(SpeechOutcomeMetrics.End.Protected)
             next.measurement?.outcomeStop(mapOf("recordedMs" to next.recorded.toLong()/16L,"keptMs" to next.kept.toLong()/16L,
                 "hadCapture" to if(next.listeningBegan)1L else 0L))
             if(outcome?.active==true)next.text?.let{text->
                 val raw=next.heard?:text
-                outcome.stage(DictationOutcome.Stage.Decoded,mapOf("recognizedWords" to OutcomeWords.count(raw),
+                outcome.stage(SpeechOutcomeMetrics.Stage.Decoded,mapOf("recognizedWords" to OutcomeWords.count(raw),
                     "formattedWords" to OutcomeWords.count(text),"recordedMs" to next.recorded.toLong()/16L,
                     "decodeMs" to (next.spent?.let{(it.endedAt-it.startedAt)/1_000_000L}?:-1L))+
                     OutcomeWords.compare(raw,text)?.fields("format").orEmpty())

@@ -3325,14 +3325,14 @@ internal class KeyboardEngine(
         }
         outcomes.observe(selStart,selEnd);stopOutcome()
         val outcome=measurement?.outcome
-        if(!measureField())outcome?.finish(ly.anoma.hex.speech.DictationOutcome.End.Protected)
+        if(!measureField())outcome?.finish(ly.anoma.hex.speech.SpeechOutcomeMetrics.End.Protected)
         var verified=false
         val observed:((Boolean)->Unit)?=measurement?.takeIf{measureField()}?.let{seen->{confirmed->verified=confirmed;seen.event(if(confirmed)"editor readback verified" else "editor dispatch only")}}
         val outcomeOwner=target.connectionToken
         if (result.isNotEmpty() && replaceSpoken(displaced, result, remember = true,observed=observed)) {
             if(outcome!=null&&measureField()){
                 if(verified)outcomes.inserted(outcome,result,heard,selStart,outcomeOwner,signature)
-                else outcome.finish(ly.anoma.hex.speech.DictationOutcome.End.DispatchOnly)
+                else outcome.finish(ly.anoma.hex.speech.SpeechOutcomeMetrics.End.DispatchOnly)
                 main?.removeCallbacks(checkOutcome)
                 if(outcomes.watching)main?.postDelayed(checkOutcome,DictationOutcomeTracker.CHECK_MS)
             }

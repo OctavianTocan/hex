@@ -55,9 +55,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private var floating: FloatingDictation? = null
     private var floatingPresentation = FloatingPresentation.Hidden
     internal val dictationOutcomeRoute get()=when {
-        floatingPresentation!=FloatingPresentation.Hidden -> ly.anoma.hex.speech.DictationOutcome.Route.Floating
-        moves.slimVoice -> ly.anoma.hex.speech.DictationOutcome.Route.Compact
-        else -> ly.anoma.hex.speech.DictationOutcome.Route.Keyboard
+        floatingPresentation!=FloatingPresentation.Hidden -> ly.anoma.hex.speech.SpeechOutcomeMetrics.Route.Floating
+        moves.slimVoice -> ly.anoma.hex.speech.SpeechOutcomeMetrics.Route.Compact
+        else -> ly.anoma.hex.speech.SpeechOutcomeMetrics.Route.Keyboard
     }
     private val floatingRecording get() = phase != SpeechPhase.Idle && floatingPresentation == FloatingPresentation.Recording
     private var lastSpeechWords = ""

@@ -187,7 +187,7 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val keyboardTakeId:Long=0,
                                    /** Local outcome measurement attached only to delivery, never model input or persistence. */
                                    val measurement:SpeechMeasurement?=null,
-                                   val outcomeRoute:DictationOutcome.Route=DictationOutcome.Route.Keyboard) {
+                                   val outcomeRoute:SpeechOutcomeMetrics.Route=SpeechOutcomeMetrics.Route.Keyboard) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it

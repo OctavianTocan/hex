@@ -29,7 +29,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import ly.anoma.hex.R
 import ly.anoma.hex.own.MeetingRules.RATE
-import ly.anoma.hex.speech.DictationOutcome
+import ly.anoma.hex.speech.SpeechOutcomeMetrics
 import ly.anoma.hex.speech.SpeechModel
 import org.json.JSONObject
 
@@ -65,11 +65,11 @@ class AnnotateService : Service(), AnnotatePen.Told {
     private var pen: AnnotatePen? = null
     private var lease:RecordingLease?=null
     private var captureEpisode=0L
-    @Volatile private var recordingOutcome:DictationOutcome?=null
-    private fun outcome():DictationOutcome? {
+    @Volatile private var recordingOutcome:SpeechOutcomeMetrics?=null
+    private fun outcome():SpeechOutcomeMetrics? {
         val current=recordingOutcome?:return null
         if(PrivateTyping.on(this)||!current.active){
-            current.finish(DictationOutcome.End.Protected);recordingOutcome=null;return null
+            current.finish(SpeechOutcomeMetrics.End.Protected);recordingOutcome=null;return null
         }
         return current
     }
@@ -155,7 +155,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
     private fun begin(intent: Intent) {
         began = SystemClock.elapsedRealtime();runClock=CaptureClock(began);stopping=false;discarded=false;scopeChecking=false;captionEnabled=false;voiceBroken=false
         captureEpisode=KeyboardStats.id();lastHeartbeat=began;lastAnalytics=began
-        recordingOutcome=if(!PrivateTyping.on(this))DictationOutcome.start(DictationOutcome.Route.Annotate,captureEpisode)else null
+        recordingOutcome=if(!PrivateTyping.on(this))SpeechOutcomeMetrics.start(SpeechOutcomeMetrics.Route.Annotate,captureEpisode)else null
         lastNotificationCheck=began;missingNotificationAt=0;stopReason=null;micInterrupted=false
         val requestedMuted=intent.getBooleanExtra(MIC_MUTED,!AnnotateLook(this).microphone)
         muted=requestedMuted||!micPermission(this)
@@ -187,12 +187,12 @@ class AnnotateService : Service(), AnnotatePen.Told {
         try { new.micChanged(0,muted) } catch (_:IOException) { store.delete(new.id);made=null;screen.stop();startupFailure();return leave() }
         try { lying.open(); pen = lying } catch (_: RuntimeException) { store.delete(new.id); made = null; screen.stop(); startupFailure();return leave() }
         val withVideo=AnnotateLook(this).video
-        outcome()?.stage(DictationOutcome.Stage.CaptureStarted,mapOf("videoRequested" to if(withVideo)1L else 0L,
+        outcome()?.stage(SpeechOutcomeMetrics.Stage.CaptureStarted,mapOf("videoRequested" to if(withVideo)1L else 0L,
             "micMuted" to if(muted)1L else 0L,"transcriptEditable" to 0L))
         if(withVideo)runCatching{new.videoRequested()}.onFailure{Crashes.note("annotate-video",it)}
         stills = AnnotateStills(screen,new,lying.dpi,::clock,{main.post{stop(AnnotateEnd.Screen)}},withVideo,{
             runCatching{new.videoFailed()};main.post{if(made===new&&!discarded){
-                analytics(new,"video-unavailable");outcome()?.stage(DictationOutcome.Stage.VideoUnavailable);alert(new.id,R.string.annotate_video_interrupted,R.string.annotate_video_fallback,AnnotateAlerts.VIDEO)
+                analytics(new,"video-unavailable");outcome()?.stage(SpeechOutcomeMetrics.Stage.VideoUnavailable);alert(new.id,R.string.annotate_video_interrupted,R.string.annotate_video_fallback,AnnotateAlerts.VIDEO)
             }}
         }).also{it.start(size.width(),size.height())}
         AnnotateLink.tell(this, AnnotateLink.Live(new.id, began, writing=false,micMuted=muted))
@@ -214,8 +214,8 @@ class AnnotateService : Service(), AnnotatePen.Told {
         val old = store.open(id) ?: return leave()
         made = old
         captureEpisode=KeyboardStats.id()
-        recordingOutcome=if(!PrivateTyping.on(this))DictationOutcome.start(DictationOutcome.Route.Annotate,captureEpisode)else null
-        outcome()?.stage(DictationOutcome.Stage.Recovery,mapOf("recovery" to 1L,"transcriptEditable" to 0L))
+        recordingOutcome=if(!PrivateTyping.on(this))SpeechOutcomeMetrics.start(SpeechOutcomeMetrics.Route.Annotate,captureEpisode)else null
+        outcome()?.stage(SpeechOutcomeMetrics.Stage.Recovery,mapOf("recovery" to 1L,"transcriptEditable" to 0L))
         val previous=AnnotateCaptureStatus.read(old.folder)
         stopReason=previous?.reason;micInterrupted=previous?.micUnavailable==true
         committed = MeetingRules.repair(old.sound); heard = true; seen = true
@@ -251,7 +251,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         // to narrow the FGS must not stop projection or reopen the microphone.
         runCatching{startTypedForeground(NOTE,note(),captureTypes(false))}
         changed()
-        outcome()?.stage(DictationOutcome.Stage.Pause,mapOf("micMuted" to 1L))
+        outcome()?.stage(SpeechOutcomeMetrics.Stage.Pause,mapOf("micMuted" to 1L))
         if(unavailable)micUnavailable()
     }
     /** The only unmute path: invoked synchronously by the deliberate,
@@ -264,7 +264,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
             runCatching{startTypedForeground(NOTE,note(),captureTypes(false))};return false
         }
         synchronized(monitor){muted=false;breakListening()}
-        changed();outcome()?.stage(DictationOutcome.Stage.Resume,mapOf("micMuted" to 0L));return true
+        changed();outcome()?.stage(SpeechOutcomeMetrics.Stage.Resume,mapOf("micMuted" to 0L));return true
     }
     override fun pause(){
         if(stopping||made==null)return
@@ -276,7 +276,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         if(paused())stills?.pause()else if(!scopeChecking)stills?.resume()
         made?.let{captureReceipt(it,if(paused())"paused"else"recording");analytics(it,if(paused())"pause"else"resume")}
         changed()
-        outcome()?.stage(if(paused())DictationOutcome.Stage.Pause else DictationOutcome.Stage.Resume)
+        outcome()?.stage(if(paused())SpeechOutcomeMetrics.Stage.Pause else SpeechOutcomeMetrics.Stage.Resume)
     }
     /** A window-only or changed scope cannot silently become a full-screen annotation. Delay only for a normal rotation,
      * with neither microphone nor picture acquisition active while its dimensions are unconfirmed. */
@@ -307,7 +307,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         val lasted=synchronized(monitor){stopping=true;val at=runClock.stop(SystemClock.elapsedRealtime());breakListening();at}
         main.removeCallbacks(guard)
         stopReason=reason;captureReceipt(open,"finalizing",reason);analytics(open,"stop:"+reason.wire)
-        outcome()?.stage(DictationOutcome.Stage.CaptureStopped,mapOf("captureMs" to lasted,"audioMs" to synchronized(monitor){committed}*1000/RATE,"stills" to open.stillCount.toLong(),"stop_${reason.name}" to 1L))
+        outcome()?.stage(SpeechOutcomeMetrics.Stage.CaptureStopped,mapOf("captureMs" to lasted,"audioMs" to synchronized(monitor){committed}*1000/RATE,"stills" to open.stillCount.toLong(),"stop_${reason.name}" to 1L))
         if(reason.unexpected)alert(open.id,R.string.annotate_interrupted,reason.label,AnnotateAlerts.STOP)
         // Only a deliberate stop may open its review; interruption saves and
         // leaves both an actionable notification and durable local reason.
@@ -410,15 +410,15 @@ class AnnotateService : Service(), AnnotatePen.Told {
         synchronized(monitor) { while (made === open && (!heard || !seen)) monitor.wait() }
         if (made !== open) return@Thread
         try {
-            if(discarded){store.delete(open.id);outcome()?.finish(DictationOutcome.End.RecordingDiscarded)}else{
+            if(discarded){store.delete(open.id);outcome()?.finish(SpeechOutcomeMetrics.End.RecordingDiscarded)}else{
                 open.missing(why);open.finishAudio(committed)
                 val videoIncomplete=open.finishVideo(committed)
                 if(videoIncomplete){
-                    analytics(open,"video-incomplete");outcome()?.stage(DictationOutcome.Stage.VideoUnavailable);alert(open.id,R.string.annotate_video_interrupted,R.string.annotate_video_fallback,AnnotateAlerts.VIDEO)
+                    analytics(open,"video-incomplete");outcome()?.stage(SpeechOutcomeMetrics.Stage.VideoUnavailable);alert(open.id,R.string.annotate_video_interrupted,R.string.annotate_video_fallback,AnnotateAlerts.VIDEO)
                 }
                 open.finish()
                 captureReceipt(open,"finished");analytics(open,"saved")
-                outcome()?.finish(if(why!=null||videoIncomplete)DictationOutcome.End.RecordingPartial else DictationOutcome.End.RecordingSaved,
+                outcome()?.finish(if(why!=null||videoIncomplete)SpeechOutcomeMetrics.End.RecordingPartial else SpeechOutcomeMetrics.End.RecordingSaved,
                     mapOf("audioMs" to committed*1000/RATE,"stills" to open.stillCount.toLong(),"transcriptEditable" to 0L)+open.videoOutcomeCounts())
                 runCatching{AnnotateShare.enqueue(this,open.id)}.onFailure{Crashes.note("annotate-share",it)}
             }
@@ -471,7 +471,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
                 again=true;val from=done;done=to;open.heard(done,said)
                 outcome()?.let{event->
                     said?.let{event.model(it.model,it.language)}
-                    event.stage(DictationOutcome.Stage.SegmentSaved,mapOf("segments" to 1L,"segmentFailed" to if(fault!=null)1L else 0L,
+                    event.stage(SpeechOutcomeMetrics.Stage.SegmentSaved,mapOf("segments" to 1L,"segmentFailed" to if(fault!=null)1L else 0L,
                         "audioMs" to (to-from)*1000/RATE,"recognizedWords" to 0L,"formattedWords" to 0L)+said?.metrics.orEmpty())
                 }
                 if(captionEnabled&&!span.closed&&!said?.text.isNullOrBlank()){
@@ -485,7 +485,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
 
     private fun finalizationFailed(open:Annotating,issue:AnnotateEnd=AnnotateEnd.Packaging){
         captureReceipt(open,"interrupted",stopReason?:issue,issue);analytics(open,"finalization-failed:"+issue.wire)
-        outcome()?.finish(DictationOutcome.End.RecordingPartial)
+        outcome()?.finish(SpeechOutcomeMetrics.End.RecordingPartial)
         val show={alert(open.id,R.string.annotate_interrupted,issue.label,AnnotateAlerts.STOP)}
         if(Looper.myLooper()==Looper.getMainLooper())show()else main.post{show()}
     }
@@ -499,7 +499,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
 
     /** Whoever still writes words for it stops: only what [made] says is worked on. */
     private fun drop() {
-        outcome()?.finish(DictationOutcome.End.RecordingInterrupted);recordingOutcome=null
+        outcome()?.finish(SpeechOutcomeMetrics.End.RecordingInterrupted);recordingOutcome=null
         val id = made?.id
         made = null
         AnnotateLink.clearMicrophone(id)
