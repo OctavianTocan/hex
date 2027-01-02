@@ -922,7 +922,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             // With Labs › Automatic listens for the language, it lists the ones it chooses among.
                             ChoiceRow(label ?: stringResource(R.string.settings_automatic),
                                 if (label != null) {
-                                    if(layout&&Spoken.entries.any{it.label==label&&!it.hasModel})stringResource(R.string.layout_literal_no_model)else null
+                                    when {
+                                        layout&&label==Spoken.Japanese.label -> stringResource(R.string.layout_basic_kana)
+                                        layout&&label==Spoken.Vietnamese.label -> stringResource(R.string.layout_basic_telex)
+                                        layout&&Spoken.entries.any{it.label==label&&!it.hasModel} -> stringResource(R.string.layout_literal_no_model)
+                                        else -> null
+                                    }
                                 } else if (layout) stringResource(R.string.settings_layout_follows,(automatic.layout ?: Spoken.English).label)
                                 else if (automaticChoices.size > 1) languageList
                                 else languageList + " · " + stringResource(R.string.dictation_language_automatic_detail),

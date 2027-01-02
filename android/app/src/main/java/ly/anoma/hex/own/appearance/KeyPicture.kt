@@ -368,8 +368,11 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                     val remove=cap(row,10f-sideWidth,sideWidth,if(pressed=='\b')pushed else plain)
                     target('\b',remove);drawn(delete,remove,soft)
                 }
-                val start = (columns - line.length) * span / 2f
-                line.forEachIndexed { i, c -> letter(row, n, start + i * span, span, c, page.hint(n, i)) }
+                val kana=n==1&&page.letterLayout=="ja"
+                val start=if(kana)KeyboardMetrics.KANA_CONVERSION*span else (columns-line.length)*span/2f
+                val letterSpan=if(kana)(10f-start)/line.length else span
+                if(kana)written("変",cap(row,0f,start,plain,special=true),4.4f,filledSoft)
+                line.forEachIndexed { i,c->letter(row,n,start+i*letterSpan,letterSpan,c,page.hint(n,i)) }
                 row++
             }
         }

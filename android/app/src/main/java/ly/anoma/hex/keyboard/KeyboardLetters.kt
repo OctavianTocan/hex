@@ -33,6 +33,7 @@ internal object KeyboardLetters {
         "fa" to listOf("ضصثقفغعهخحجچ", "شسیبلاتنمکگ", "ظطزرذدپوژ"),
         "ur" to listOf("قوعرتےئیہپٹ", "اسدفگھجکلحخ", "زشچطبنمںڑڈ"),
         "vi" to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), // explicit Telex input, not a correction model
+        "ja" to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm'"), // basic explicit local romaji→kana
         // The standard Hungarian QWERTZ as iPhone Hex draws it: ten keys on rows 1 and 2 and no keys for the
         // accented vowels, all nine held on a, e, i, o and u (LetterFeedback).
         "hu" to listOf("qwertzuiop", "asdfghjkl", "yxcvbnm"),

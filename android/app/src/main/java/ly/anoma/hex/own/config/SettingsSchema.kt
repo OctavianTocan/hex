@@ -160,7 +160,7 @@ internal object SettingsSchema {
 
         // Keyboard
         choice("keyboard.layout", TYPING, "layout", Takes.Choice(mapOf<String, Any?>("automatic" to null) + Spoken.entries.associate { it.layoutCode to it.layoutCode }), null,
-            "Letter layout; choices without a typing model type literally, ar and ko also need arabic_layout or korean_layout")
+            "Letter layout; choices without a typing model are literal or local script composition (Telex, basic Kana); ar and ko also need arabic_layout or korean_layout")
         choice("keyboard.second_language", OWN, "second", Takes.Choice(mapOf<String, Any?>("automatic" to null, "none" to "none") + TwoLanguages.all.associateWith { it }), null, "Typed on the same keys")
         choice("keyboard.height", TYPING, TypingPreferences.HEIGHT, Takes.Choice(KeyboardHeight.entries.associate { it.key to it.key }), KeyboardHeight.Normal.key)
         flag("keyboard.custom_height", TYPING, TypingPreferences.CUSTOM_HEIGHT, false, "Uses custom_height_percent in place of height")

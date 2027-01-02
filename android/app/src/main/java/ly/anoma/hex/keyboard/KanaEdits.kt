@@ -3,6 +3,7 @@ package ly.anoma.hex.keyboard
 /** Tracks only edits owned by this connection while Android catches up with consecutive flicks. */
 internal class KanaEdits(private val target: KeyboardTextTarget) {
     var romanTail = ""
+    var romanCarryN = false // explicit Japanese: nn displays ん yet may start the next n-syllable
     var romanCaret = -1
     var flickUndo = ""
     var flickCaret = -1
@@ -12,7 +13,7 @@ internal class KanaEdits(private val target: KeyboardTextTarget) {
     fun clear() {
         ownedMoves.clear()
         ownedConnection = null
-        romanTail = ""; flickUndo = ""
+        romanTail = ""; romanCarryN = false; flickUndo = ""
     }
     fun record(connection: Any, from: Int, selStart: Int) {
         if (ownedConnection !== connection) ownedMoves.clear()

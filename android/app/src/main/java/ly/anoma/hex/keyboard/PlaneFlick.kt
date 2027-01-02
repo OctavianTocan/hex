@@ -1,6 +1,7 @@
 package ly.anoma.hex.keyboard
 
 import android.view.MotionEvent
+import ly.anoma.hex.R
 import android.widget.ImageView
 import ly.anoma.hex.own.ThumbFit
 
@@ -45,8 +46,9 @@ internal fun KeyPlaneView.flickRow(row: KeyRowLayout, index: Int, profile: Thumb
 }
 
 internal fun KeyPlaneView.conversionKey(): KeyCap {
-    if (literalABC) return caps.cap("変","Return to Japanese",modifier,17f,::toggleLiteralInput)
-    val k = caps.cap("変","Convert · left for voicing, up for katakana, right for kanji, down for ABC",modifier,17f) {
+    val explicitKana=current?.letterLayout=="ja"
+    if (literalABC) return caps.cap(if(explicitKana)"ABC" else "変",context.getString(R.string.keyboard_kana_return),modifier,17f,::toggleLiteralInput)
+    val k = caps.cap("変",context.getString(if(explicitKana)R.string.keyboard_basic_kana_convert else R.string.keyboard_kana_convert),modifier,17f) {
         val choices = ime.engine.kanaChoices()
         if (choices.isEmpty()) toggleLiteralInput() else ime.engine.convertKana(choices.first(),choices[3])
     }

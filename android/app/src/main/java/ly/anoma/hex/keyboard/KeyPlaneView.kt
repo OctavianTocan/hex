@@ -343,9 +343,9 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
 
     /** The bottom row's comma and period keys type the page's own ([KeyboardPage.commaText]), which is the
      * field's mark and . on the letters, , and . on ?123, and =<'s < and >. */
-    private fun commaText(page: KeyboardPage?) = page?.commaText ?: ","
+    private fun commaText(page: KeyboardPage?) = if(page?.letterLayout=="ja"&&!page.symbols&&(!ime.engine.explicitKanaAvailable||literalABC))page.kind.mark else page?.commaText ?: ","
 
-    private fun periodText(page: KeyboardPage?) = page?.periodText ?: "."
+    private fun periodText(page: KeyboardPage?) = if(page?.letterLayout=="ja"&&!page.symbols&&(!ime.engine.explicitKanaAvailable||literalABC))"." else page?.periodText ?: "."
 
     /** Types a page key's own character at [p] (its touch, when the page has one): a quote key asks the
      * engine for its smart form (Labs › Keyboard › Smart quotes), and every other key types as before.
@@ -355,17 +355,19 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         if (fit?.mode == 3 && text.length == 1 && text[0].lowercaseChar() in 'a'..'z') {
             ime.engine.romaji(text.lowercase()); return
         }
+        if(text=="'"&&ime.engine.japaneseRomajiLetter(text))return
         if (text.length == 1 && (text[0] == '\'' || text[0] == '"')) ime.engine.quote(text[0])
         else if (g != null && p != null) ime.engine.letter(text, p.x, p.y, g, aimed = aimed, calibrated = calibrated,
             comparison = if ((aimed || calibrated) && text.singleOrNull()?.isLetter() == true)
                 compareFit(g,p) else null)
-        else if (!ime.engine.vietnameseLetter(text)) ime.engine.type(text)
+        else if (!ime.engine.vietnameseLetter(text)&&!ime.engine.japaneseRomajiLetter(text)) ime.engine.type(text)
     }
 
     internal var honey: HoneyGrid? = null
     private val exercise get() = if (ime.engine.exerciseField) FitCheck.active else null
     private var exerciseMode: FitCheck.Mode? = null
     private var revision = -1L
+    private var explicitKanaDrawn=false
     internal var literalABC = false
         private set
     internal var fit: ThumbFit? = null
@@ -525,6 +527,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
 
     fun showPage(page: KeyboardPage) {
         val shown = current
+        val explicitKana=page.letterLayout=="ja"&&ime.engine.explicitKanaAvailable
         val letterSymbols = ime.feedback.letterSymbols
         // Shift only recases the letters and changes nothing on the symbol pages: neither draws the keys again,
         // which would drop a key a second finger is already on (typing the first of a sentence turns shift off).
@@ -539,7 +542,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         val personalized = eligible(page) && chosenProfile.isNotEmpty() && !look.honeycomb &&
             (guided == null || page.letterLayout == guided.keyLayout.code)
         if (splitWidth == splitWidthDrawn && exerciseMode == guided?.mode && revision == profiles.revision &&
-            personalized == activeProfile && shown != null && page.copy(shifted = shown.shifted, locked = shown.locked) == shown &&
+            personalized == activeProfile && explicitKana==explicitKanaDrawn && shown != null && page.copy(shifted = shown.shifted, locked = shown.locked) == shown &&
             letterSymbols == letterSymbolsDrawn) {
             current = page; if (!page.symbols) relabel(page); return
         }
@@ -547,10 +550,10 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         if (emojiOpen && !searching) host.closeEmoji()
         if (shown != null && splitWidthDrawn != splitWidth) cancelGestures()
         buddy?.clear() // Old footprints belong to the previous physical key layout.
-        current = page; letterSymbolsDrawn = letterSymbols; splitWidthDrawn = splitWidth
+        current = page; explicitKanaDrawn=explicitKana; letterSymbolsDrawn = letterSymbols; splitWidthDrawn = splitWidth
         clearCallout(); touches.endSlide(); touches.cancelSwipe(); grid = null; letters.clear(); caseKeys.clear(); slides.clear(); shiftIcon = null
         honey = null; honeyLines = null; groups.clear()
-        if (revision != profiles.revision) literalABC = false
+        if (revision != profiles.revision || shown!=null&&shown.letterLayout!=page.letterLayout) literalABC = false
         revision = profiles.revision
         activeProfile = personalized
         exerciseMode = guided?.mode
@@ -572,7 +575,8 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         val personal = if (loadedProfile?.mode == 0 && !literalABC) loadedProfile.takeIf { it.hasManualLayout } else loadedProfile
         fit = personal
         manualGeometry = personal?.geometry.orEmpty()
-        ime.engine.japaneseInput(personal?.mode == 2 || personal?.mode == 3)
+        ime.engine.japaneseInput(personal?.mode == 2 || personal?.mode == 3 ||
+            explicitKana&&!literalABC&&page.pad==null)
         rows.removeAllViews(); splitShifts.clear(); splitTotal = null
         page.pad?.let { showPad(page, it); return }
         buildRows(page, personal, letterSymbols, splitWidth)
@@ -587,7 +591,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     }
 
     internal fun updatePunctuation(page: KeyboardPage) {
-        val commaLabel = page.commaText
+        val commaLabel = commaText(page)
         comma.label?.text = commaLabel
         comma.labelSize = if (commaLabel == "@") 19f else KeyCaps.LETTER
         val commaHeld = page.more && !page.swiftKey
@@ -609,7 +613,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
             "," -> context.getString(R.string.keyboard_comma)
             else -> commaLabel
         }
-        val periodLabel = page.periodText
+        val periodLabel = periodText(page)
         period.label?.text = periodLabel
         val periodVoice = voiceIs(VoiceKey.Period, page)
         period.textEntry = !periodVoice

@@ -86,7 +86,7 @@ internal data class KeyboardPage(
      * field and / in a URL), a comma on ?123, and =<'s <, which that page's seven-key row leaves out.
      * العربية types its own ، where English types a comma. */
     val commaText: String get() = when {
-        !symbols -> if (arabic && kind == FieldKind.Text) "،" else kind.mark
+        !symbols -> if (arabic && kind == FieldKind.Text) "،" else if(letterLayout=="ja"&&kind==FieldKind.Text) "、" else kind.mark
         swiftKey -> ","
         more -> "<"
         arabic -> "،"
@@ -94,7 +94,7 @@ internal data class KeyboardPage(
     }
 
     /** What the bottom row's period key types: . on the letters and ?123, and =<'s >. */
-    val periodText: String get() = if (symbols && more && !swiftKey) ">" else if(letterLayout=="ur") "۔" else if(!symbols&&kind==FieldKind.Text&&ExpandedIndic.applies(letterLayout)) ExpandedIndic.period(letterLayout) else "."
+    val periodText: String get() = if (symbols && more && !swiftKey) ">" else if(letterLayout=="ur") "۔" else if(!symbols&&kind==FieldKind.Text&&ExpandedIndic.applies(letterLayout)) ExpandedIndic.period(letterLayout) else if(!symbols&&kind==FieldKind.Text&&letterLayout=="ja") "。" else "."
 
     /** The ten digits above the letter rows while the number row shows; ?123 and the pads keep their own. */
     val digits: String? get() = if (numberRow && !symbols && pad == null) digitSet else null
@@ -121,6 +121,7 @@ internal data class KeyboardPage(
  * 10-letter rows, an eleventh where a layout has 11 letters. */
 internal object KeyboardMetrics {
     const val SIDE = 1.9f
+    const val KANA_CONVERSION = 1.15f
     const val GAP = 5.33f
     const val STRIP = 46.9f
     /** Row 1's touch targets reach this far above its cell, into the strip (Gboard's reach about 2 dp). */
