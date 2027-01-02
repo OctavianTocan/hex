@@ -7,6 +7,7 @@ base=root/"android/app/src/main/java/ly/anoma/hex/own"
 read=lambda name:(base/name).read_text()
 zipper=read("annotate/AnnotateExport.kt");share=read("annotate/AnnotateShare.kt");ui=read("annotate/AnnotateActivity.kt")
 client=read("annotate/AnnotationChunkUpload.kt");credential=read("annotate/AnnotationCredential.kt");worker=(root/"scripts/own/annotation-share/worker.mjs").read_text();
+recorders=read("recording/RecorderLookRows.kt");index=(root/"android/app/src/main/java/ly/anoma/hex/SettingsIndex.kt").read_text();schema=read("config/SettingsSchema.kt");
 settings=read("annotate/AnnotationShareSettings.kt");store=read("annotate/AnnotateStore.kt");service=read("annotate/AnnotateService.kt")
 gradle=(root/"android/app/build.gradle.kts").read_text();manifest=(root/"android/app/src/main/AndroidManifest.xml").read_text();provider=(root/"android/app/src/main/res/xml/words_files.xml").read_text()
 checks=[
@@ -57,7 +58,10 @@ checks=[
     'R.string.annotate_copy),' not in ui and 'store.light(one)' not in ui,
     'store.organized(one)' in ui and 'annotate_share_local_zip' in ui,
     'AnnotationShareSettings()' in ui and 'annotate_link_expiry' in settings,
-    'if(!AnnotateShare.available)' in settings
+    'if(!AnnotateShare.available)' in settings,
+    'AnnotationShareSettings()' in recorders and 'AnnotationShareSettings()' in ui,
+    'Page.Recorders -> listOf' in index and 'R.string.annotate_invitation,R.string.annotate_auto_upload,R.string.annotate_link_expiry' in index,
+    'Temporary annotation upload access and automatic sharing' in schema and 'fixed 24-hour public links' in schema
 ]
 assert all(checks),[i+1 for i,c in enumerate(checks)if not c]
 labels=set(re.findall(r"R\.string\.(annotate_(?:link_[A-Za-z_]+|expiry_[A-Za-z_]+|enrollment_[A-Za-z_]+|enrolling|enroll|invitation|upload_credential|copy_link|agent_message|temporary_link|auto_upload(?:_note)?|share_local_zip(?:_note)?|zip_[A-Za-z_]+))",ui+settings))
