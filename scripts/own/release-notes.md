@@ -1,2 +1,2 @@
-after: 29980964
-- Better: keyboard chips, search, setup, recording status and Anywhere's labeled menu align icons with the actual round ends of their pill shapes. Floating capsule dictation keeps its existing controls and touch targets, with the artwork aligned inside the rail. Text-only, icon-only and non-capsule designs stay distinct.
+after: 29980994
+- New: other apps can read aloud with the voices downloaded in h4x, which Android lists as a speech engine. Download one under Read aloud › Read-aloud voices first. This has not been tried on a phone yet.
