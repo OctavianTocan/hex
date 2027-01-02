@@ -94,7 +94,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private fun morphRotation()=look.morphStyle.rotation?:activeMotion().rotation
     private var bodyPaint=emptyList<Int>();private var cluster:View?=null
     private data class Target(val view:View,val frame:WindowManager.LayoutParams,val bounds:PillPlacement.Box,var touchable:Boolean=false)
-    private data class TileFace(val view:LinearLayout,val face:GradientDrawable,val icon:PhoneGlyphView,val text:TextView,var selected:Float=0f)
+    private data class TileFace(val view:LinearLayout,val face:GradientDrawable,val icon:PhoneGlyphView,val text:TextView,val radius:Float,var selected:Float=0f)
     private val petals=ArrayList<Target>(5)
     private val faces=ArrayList<TileFace>(5)
     private var animation:ValueAnimator?=null;private var selectionAnimation:ValueAnimator?=null
@@ -190,13 +190,17 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
                 paint.style=Paint.Style.FILL;paint.color=if(hovered==i)color(R.color.accent)else neutral()
                 paint.alpha=(255*alpha*effect*(1f-handoff)).roundToInt().coerceIn(0,255)
                 rect.set(x-one.w*size/2,y-one.h*size/2,x+one.w*size/2,y+one.h*size/2)
-                canvas.drawRoundRect(rect,dp(tileCorner())*size,dp(tileCorner())*size,paint)
+                val curve=if(look.menuStyle==AnywhereMenuStyle.Dial&&!plan.scroll&&one.w>=dp(96))ConcentricPill.radius(one.h.toFloat()) else dp(tileCorner()).toFloat()
+                canvas.drawRoundRect(rect,curve*size,curve*size,paint)
                 // The semantic glyph travels with the decorative lobe and
                 // hands off to the real action view instead of appearing late.
                 if(!plan.scroll&&plan.tiles.size==lastActions.size&&activeMotion()!=AnywhereMotionStyle.Fade){
                     icons.getOrNull(i)?.let{icon->
-                        val glyph=(dp(21)*size).coerceAtLeast(1f);val glyphX=if(look.menuStyle==AnywhereMenuStyle.Dial)x-one.w*size*.34f else x
-                        val glyphY=if(look.menuStyle==AnywhereMenuStyle.Dial)y else y-one.h*size*.13f
+                        val glyph=(dp(21)*size).coerceAtLeast(1f)
+                        val dial=look.menuStyle==AnywhereMenuStyle.Dial&&one.w>=dp(96)
+                        val direction=if(context.resources.configuration.layoutDirection==View.LAYOUT_DIRECTION_RTL)1f else -1f
+                        val glyphX=if(dial)x+direction*(one.w/2f-ConcentricPill.radius(one.h.toFloat()))*size else x
+                        val glyphY=if(dial)y else y-one.h*size*.13f
                         val tint=color(if(hovered==i)R.color.accent_ink else R.color.ink)
                         if(iconTints[i]!=tint){iconTints[i]=tint;icon.setTint(tint)};icon.alpha=paint.alpha
                         icon.setBounds((glyphX-glyph/2).roundToInt(),(glyphY-glyph/2).roundToInt(),(glyphX+glyph/2).roundToInt(),(glyphY+glyph/2).roundToInt());icon.draw(canvas)
@@ -217,16 +221,22 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     }.apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;isClickable=false;isFocusable=false}
 
     private fun tileCorner()=when(look.menuStyle){AnywhereMenuStyle.Bloom->22;AnywhereMenuStyle.Arc->32;AnywhereMenuStyle.Dial->25}
-    private fun tile(action:AnywhereAction,list:Boolean=false):LinearLayout {
+    private fun tile(action:AnywhereAction,list:Boolean=false,width:Int,height:Int):LinearLayout {
+        // Only horizontally labelled capsule rows get end-centred icons. The
+        // stacked Bloom/Arc faces retain their distinct silhouettes.
+        val corner=if(list&&look.menuStyle==AnywhereMenuStyle.Dial)ConcentricPill.radius(height.toFloat()) else dp(tileCorner()).toFloat()
+        val capsule=list&&corner>=height/2f
         val view=LinearLayout(context).apply{
             orientation=if(list)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=context.getString(action.title)
-            setPadding(dp(5),dp(4),dp(5),dp(4))
+            layoutDirection=context.resources.configuration.layoutDirection
+            setPaddingRelative(dp(5),dp(4),dp(5),dp(4))
         }
         val tinted=rounding(tileCorner(),neutral()).apply{
+            cornerRadius=corner
             setStroke(dp(1),ColorUtils.blendARGB(color(R.color.sheet),color(R.color.ink),.18f));alpha=(255*look.opacity/100f).roundToInt()
         }
-        view.background=RippleDrawable(ColorStateList.valueOf(color(R.color.pressed)),tinted,rounding(tileCorner(),color(R.color.sheet)))
+        view.background=RippleDrawable(ColorStateList.valueOf(color(R.color.pressed)),tinted,rounding(tileCorner(),color(R.color.sheet)).apply{cornerRadius=corner})
         view.setOnClickListener{if(expanded&&!closing&&gesture.mode!=AnywhereGesture.Mode.Marking&&effect>=.68f)commit(action)}
         val icon=PhoneGlyphView(context,action.icon).apply{
             imageTintList=ColorStateList.valueOf(color(R.color.ink));scaleType=ImageView.ScaleType.CENTER_INSIDE
@@ -237,15 +247,22 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             useInter(600);textSize=12f;gravity=if(list)Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
             maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;includeFontPadding=false
             setText(action.title);setTextColor(color(R.color.ink));importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            if(list)setPadding(dp(9),0,0,0)else setAutoSizeTextTypeUniformWithConfiguration(11,12,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            if(list)setPaddingRelative(dp(9),0,0,0)else setAutoSizeTextTypeUniformWithConfiguration(11,12,1,android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         view.addView(label,if(list)LinearLayout.LayoutParams(0,-1,1f)else LinearLayout.LayoutParams(-1,0,1f))
-        faces.add(TileFace(view,tinted,icon,label));return view
+        if(capsule){
+            // Preserve a readable two-line label in constrained translated or
+            // large-text rows; reduce only the spare optical text padding.
+            val textRoom=(label.paint.measureText(label.text.toString())/2f).roundToInt()+dp(9)
+            val spacing=ConcentricPill.labeled(height,dp(21),dp(5),width,textRoom)
+            view.setPaddingRelative(spacing.leading,dp(4),spacing.trailing,dp(4))
+        }
+        faces.add(TileFace(view,tinted,icon,label,corner));return view
     }
     private fun paintFace(face:TileFace,value:Float){
         face.selected=value
         face.face.setColor(ColorUtils.blendARGB(neutral(),color(R.color.accent),value))
-        face.face.cornerRadius=dp(tileCorner()).toFloat()+dp(if(look.menuStyle==AnywhereMenuStyle.Arc)2 else 8)*value
+        face.face.cornerRadius=face.radius+dp(if(look.menuStyle==AnywhereMenuStyle.Arc)2 else 8)*value
         face.face.setStroke(dp(1),ColorUtils.blendARGB(ColorUtils.blendARGB(color(R.color.sheet),color(R.color.ink),.18f),color(R.color.accent),value))
         val ink=ColorUtils.blendARGB(color(R.color.ink),color(R.color.accent_ink),value)
         face.icon.imageTintList=ColorStateList.valueOf(ink);face.text.setTextColor(ink)
@@ -277,9 +294,9 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         }
         if(plan.scroll){
             val panel=requireNotNull(plan.panel)
-            val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;actions.forEach{addView(tile(it,true),LinearLayout.LayoutParams(-1,dp(54)))}}
+            val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;actions.forEach{addView(tile(it,true,panel.w,dp(54)),LinearLayout.LayoutParams(-1,dp(54)))}}
             target(ScrollView(context).apply{isFillViewport=true;addView(list,FrameLayout.LayoutParams(-1,-2))},panel)
-        }else actions.zip(plan.tiles).forEach{(action,b)->target(tile(action,look.menuStyle==AnywhereMenuStyle.Dial&&b.w>=dp(96)),b)}
+        }else actions.zip(plan.tiles).forEach{(action,b)->target(tile(action,look.menuStyle==AnywhereMenuStyle.Dial&&b.w>=dp(96),b.w,b.h),b)}
         updateBody();paintMenu(plan,share,effect,if(share<1f)bodyFace.scaleX else bodyScale(1f))
         if(share<1f)root.postOnAnimation{if(expanded&&!closing&&lastPlan==plan&&menuMounted)animateTo(plan,1f){}}
     }

@@ -7,6 +7,7 @@ import android.content.res.AssetManager
 import android.content.res.ColorStateList
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
+import ly.anoma.hex.own.ConcentricPill
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -123,15 +124,17 @@ internal class EmojiSearchView(context: Context, ink: Int, quiet: Int, fill: Int
         addView(area, LayoutParams(-1, 0, 1f))
         field.apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply { cornerRadius = dp(20f).toFloat(); setColor(fill) }
-            setPadding(dp(12f), 0, dp(4f), 0)
+            background = GradientDrawable().apply { cornerRadius = dp(40f)/2f; setColor(fill) }
+            // The 40dp Close target already centres its 18dp icon on the
+            // trailing end. Keep that target and remove the extra 4dp offset.
+            setPaddingRelative(ConcentricPill.markPx(dp(40f),dp(20f)), 0, 0, 0)
             addView(ImageView(context).apply {
                 setImageResource(look.icon(R.drawable.ic_action_search)); imageTintList = ColorStateList.valueOf(quiet)
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LayoutParams(dp(20f), dp(20f)))
-            addView(query, LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
-            addView(caret, LayoutParams(dp(1.5f), dp(18f)).apply { leftMargin = dp(1f) })
-            addView(hint, LayoutParams(-2, -2).apply { leftMargin = dp(1f) })
+            addView(query, LayoutParams(-2, -2).apply { marginStart = dp(8f) })
+            addView(caret, LayoutParams(dp(1.5f), dp(18f)).apply { marginStart = dp(1f) })
+            addView(hint, LayoutParams(-2, -2).apply { marginStart = dp(1f) })
             addView(View(context), LayoutParams(0, 1, 1f))
             addView(FrameLayout(context).apply {
                 contentDescription = context.getString(R.string.emoji_search_close); isFocusable = true
@@ -184,14 +187,16 @@ internal class EmojiSearchBar(context: Context, ink: Int, quiet: Int, fill: Int,
     private fun dp(value: Float) = (value * density).roundToInt()
     init {
         val pill = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12f), 0, dp(12f), 0)
-            background = GradientDrawable().apply { cornerRadius = dp(18f).toFloat(); setColor(fill) }
+            gravity = Gravity.CENTER_VERTICAL
+            val spacing = ConcentricPill.labeled(dp(36f),dp(20f),dp(12f))
+            setPaddingRelative(spacing.leading, 0, spacing.trailing, 0)
+            background = GradientDrawable().apply { cornerRadius = dp(36f)/2f; setColor(fill) }
             addView(ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_action_search)); imageTintList = ColorStateList.valueOf(quiet) },
                 LinearLayout.LayoutParams(dp(20f), dp(20f)))
             addView(TextView(context).apply {
                 text = context.getString(R.string.emoji_search_hint); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); useInter(450)
                 setTextColor(quiet); includeFontPadding = false
-            }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8f) })
         }
         // Back to the keys, where the top bar has its own way back.
         addView(FrameLayout(context).apply {
@@ -200,7 +205,7 @@ internal class EmojiSearchBar(context: Context, ink: Int, quiet: Int, fill: Int,
                 LayoutParams(dp(22f), dp(22f), Gravity.CENTER))
             setOnClickListener { back() }
         }, LayoutParams(dp(44f), -1))
-        addView(pill, LayoutParams(-1, dp(36f), Gravity.CENTER_VERTICAL).apply { leftMargin = dp(46f); rightMargin = dp(8f) })
+        addView(pill, LayoutParams(-1, dp(36f), Gravity.CENTER_VERTICAL).apply { marginStart = dp(46f); marginEnd = dp(8f) })
         contentDescription = context.getString(R.string.emoji_search_hint); isFocusable = true
         setOnClickListener { open() }
     }

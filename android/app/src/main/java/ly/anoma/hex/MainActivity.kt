@@ -38,7 +38,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import ly.anoma.hex.own.ConcentricPill
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import ly.anoma.hex.keyboard.speechNote
@@ -404,11 +409,27 @@ private fun SetupRow(title: String, note: String, ready: Boolean) {
 
 /** "100% on device", as the welcome page had it. */
 @Composable private fun OnDevice() {
-    Row(Modifier.height(28.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))
-        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Layout(content = {
         Icon(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_lock)), null, Modifier.size(13.dp))
-        Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.setup_on_device), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }, modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))) { children, limits ->
+        val normal=12.dp.roundToPx();val minimum=28.dp.roundToPx()
+        val loose=limits.copy(minWidth=0,minHeight=0)
+        val mark=children[0].measure(loose)
+        val gap=minOf(6.dp.roundToPx(),(loose.maxWidth-mark.width).coerceAtLeast(0))
+        val reserve=mark.width+gap+ConcentricPill.markPx(minimum,mark.width)+normal
+        val textMax=if(loose.hasBoundedWidth)(loose.maxWidth-reserve).coerceAtLeast(0) else Constraints.Infinity
+        val title=children[1].measure(loose.copy(maxWidth=textMax))
+        val high=limits.constrainHeight(maxOf(minimum,maxOf(mark.height,title.height)+6.dp.roundToPx()))
+        val spacing=ConcentricPill.labeled(high,mark.width,normal,limits.maxWidth,title.width+gap)
+        // If a translated label wraps in a particularly narrow window, the
+        // text padding yields before clipping either child's actual bounds.
+        val leading=minOf(spacing.leading,(limits.maxWidth-mark.width-title.width-gap).coerceAtLeast(0))
+        val wide=limits.constrainWidth(leading+mark.width+gap+title.width+spacing.trailing)
+        layout(wide,high) {
+            mark.placeRelative(leading,(high-mark.height)/2)
+            title.placeRelative(leading+mark.width+gap,(high-title.height)/2)
+        }
     }
 }
 

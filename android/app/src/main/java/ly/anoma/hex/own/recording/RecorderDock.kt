@@ -107,7 +107,20 @@ internal class RecorderDock(context: Context, private val title: Int, private va
         time.textSize=if(signal)12f else 13f
         background=if(expanded)fill else InsetDrawable(fill,0,dp(7),0,dp(7))
         // The small painted face does not shrink the 48dp accessible timer/Stop targets.
-        setPadding(dp(8),dp(3),dp(4),dp(3))
+        setPaddingRelative(ConcentricPill.markPx(dp(48)+2*dp(3)-(if(expanded)0 else 2*dp(7)),width),dp(3),dp(4),dp(3))
+    }
+    override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+        val natural=dp(48)+2*dp(3)
+        val offered=View.MeasureSpec.getSize(heightMeasureSpec)
+        val high=when(View.MeasureSpec.getMode(heightMeasureSpec)){
+            View.MeasureSpec.EXACTLY->offered
+            View.MeasureSpec.AT_MOST->minOf(natural,offered)
+            else->natural
+        }
+        val visibleHeight=(high-(if(expanded)0 else 2*dp(7))).coerceAtLeast(0)
+        val inset=ConcentricPill.markPx(visibleHeight,dot.layoutParams.width)
+        if(paddingStart!=inset)setPaddingRelative(inset,dp(3),dp(4),dp(3))
+        super.onMeasure(widthMeasureSpec,heightMeasureSpec)
     }
     fun collapse(){setExpanded(false)}
     fun indicator(icon:Int?){semanticIndicator=icon;val resolved=icon?.let(iconLook::phoneIcon);if(resolved!=indicatorId){indicatorId=resolved;indicator=resolved?.let{context.getDrawable(it)?.mutate()};dot.invalidate()}}
