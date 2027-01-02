@@ -61,7 +61,7 @@ internal object KeyboardLetters {
     const val ARABIC_DIGITS = "١٢٣٤٥٦٧٨٩٠"
 
     /** The digits a layout's ?123 page and number row draw and type: Arabic's own for العربية, else 1 to 0. */
-    fun digits(layoutCode: String) = when { layoutCode == "ar" -> ARABIC_DIGITS; ExpandedArabic.applies(layoutCode) -> ExpandedArabic.DIGITS; ExpandedIndic.applies(layoutCode) -> ExpandedIndic.DIGITS; else -> DIGITS }
+    fun digits(layoutCode: String) = when { layoutCode == "ar" -> ARABIC_DIGITS; ExpandedArabic.applies(layoutCode) -> ExpandedArabic.DIGITS; ExpandedIndic.applies(layoutCode) -> ExpandedIndic.digits(layoutCode); else -> DIGITS }
 
     /** The letters' key for Labs › Keyboard › Compact German layout. Only the keys and their holds use it; the
      * typing model, suggestions and autocorrect stay German's ("de"). */

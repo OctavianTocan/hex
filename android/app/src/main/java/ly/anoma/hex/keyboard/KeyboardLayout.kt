@@ -94,7 +94,7 @@ internal data class KeyboardPage(
     }
 
     /** What the bottom row's period key types: . on the letters and ?123, and =<'s >. */
-    val periodText: String get() = if (symbols && more && !swiftKey) ">" else if(letterLayout=="ur") "۔" else if(!symbols&&kind==FieldKind.Text&&ExpandedIndic.applies(letterLayout)) "।" else "."
+    val periodText: String get() = if (symbols && more && !swiftKey) ">" else if(letterLayout=="ur") "۔" else if(!symbols&&kind==FieldKind.Text&&ExpandedIndic.applies(letterLayout)) ExpandedIndic.period(letterLayout) else "."
 
     /** The ten digits above the letter rows while the number row shows; ?123 and the pads keep their own. */
     val digits: String? get() = if (numberRow && !symbols && pad == null) digitSet else null

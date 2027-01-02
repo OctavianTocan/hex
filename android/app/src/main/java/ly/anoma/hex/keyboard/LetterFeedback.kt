@@ -180,7 +180,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
             if (language == "ar") return arabicHolds[lower].orEmpty()
             if(ExpandedArabic.applies(language))return ExpandedArabic.options(language,lower)
             if(language=="vi")return VietnameseTelex.holdRows(c).flatten()
-            if(ExpandedIndic.applies(language))return ExpandedIndic.options(c)
+            if(ExpandedIndic.applies(language))return ExpandedIndic.options(language,c)
             // Hebrew geresh is a *single explicit alternate* with its consonant,
             // never two separately offered character fragments.
             if(language=="he")return when(lower){

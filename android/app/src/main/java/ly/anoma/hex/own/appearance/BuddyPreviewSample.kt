@@ -47,6 +47,13 @@ internal object BuddyPreviewSample {
         Spoken.Hindi -> listOf("नमस्ते","यहाँ","हाँ")
         Spoken.Marathi -> listOf("नमस्कार","इथे","हो")
         Spoken.Nepali -> listOf("नमस्ते","यहाँ","हो")
+        Spoken.Bengali -> listOf("নমস্কার","এখানে","হ্যাঁ")
+        Spoken.Gujarati -> listOf("નમસ્તે","અહીં","હા")
+        Spoken.Punjabi -> listOf("ਸਤ ਸ੍ਰੀ ਅਕਾਲ","ਇੱਥੇ","ਹਾਂ")
+        Spoken.Tamil -> listOf("வணக்கம்","இங்கே","ஆம்")
+        Spoken.Telugu -> listOf("నమస్తే","ఇక్కడ","అవును")
+        Spoken.Kannada -> listOf("ನಮಸ್ಕಾರ","ಇಲ್ಲಿ","ಹೌದು")
+        Spoken.Malayalam -> listOf("നമസ്കാരം","ഇവിടെ","അതെ")
     }
     fun keys(language:Spoken,actualRows:List<String>):String {
         val sample=when(language){
