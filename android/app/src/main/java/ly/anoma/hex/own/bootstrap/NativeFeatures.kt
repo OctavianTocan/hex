@@ -33,7 +33,9 @@ internal object NativeFeatures {
             add(NativeFeature.Speech)
             if(ly.anoma.hex.speech.engineFor(options)==ly.anoma.hex.speech.Engine.English)add(NativeFeature.Recognition)
         }
-        return when(Models.pinned(context,options)?.engine){
+        val model=Models.pinned(context,options)
+        if(model?.requiresBlood==true)return setOf(NativeFeature.Speech)
+        return when(model?.engine){
             Engine.Freya->setOf(NativeFeature.Freya)
             Engine.Blood->setOf(NativeFeature.Speech)
             Engine.Transcribe->setOf(NativeFeature.Speech,NativeFeature.Recognition)
@@ -41,9 +43,12 @@ internal object NativeFeatures {
         }
     }
     fun speechProblem(context:Context,options:SpeechOptions):String?{
-        if(!starter)return null
-        val missing=requiredSpeech(context,options)-installed(context)
-        return if(missing.isEmpty())null else context.getString(R.string.feature_missing_names,missing.joinToString{context.getString(it.label)})
+        val model=Models.pinned(context,options)
+        if(starter){
+            val missing=requiredSpeech(context,options)-installed(context)
+            if(missing.isNotEmpty())return context.getString(R.string.feature_missing_names,missing.joinToString{context.getString(it.label)})
+        }
+        return if(model?.requiresBlood==true&&!Ears.runs(context,model.id))context.getString(R.string.granite_q4_ears_required)else null
     }
     fun recorderMissing(context:Context,kind:RecorderLauncher.Kind,microphone:Boolean):Set<NativeFeature>{
         if(!starter)return emptySet()

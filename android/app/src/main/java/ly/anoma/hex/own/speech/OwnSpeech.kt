@@ -53,7 +53,8 @@ internal object OwnSpeech {
     }
 
     fun open(context: Context, model: Model, threads: Int): Boolean {
-        if(!NativeFeatures.has(context,when(model.engine){Engine.Freya->NativeFeature.Freya;Engine.Blood->NativeFeature.Speech;Engine.Transcribe->NativeFeature.Recognition}))return false
+        if(model.requiresBlood&&!Ears.runs(context,model.id))throw SpeechUnavailable(context.getString(ly.anoma.hex.R.string.granite_q4_ears_required))
+        if(!NativeFeatures.has(context,if(model.requiresBlood)NativeFeature.Speech else when(model.engine){Engine.Freya->NativeFeature.Freya;Engine.Blood->NativeFeature.Speech;Engine.Transcribe->NativeFeature.Recognition}))return false
         if (holds(model)) return true
         free()
         val file = model.store.verified(context) ?: return false
@@ -64,6 +65,7 @@ internal object OwnSpeech {
         fun blood() = pressure(keep(model, opened(context, model) { Ears.open(context, file, threads) }, Engine.Blood))
         if (model.engine == Engine.Freya) return pressure(keep(model, opened(context, model) { Freya.open(context, file) }))
         if (model.engine == Engine.Blood) return blood()
+        if(model.requiresBlood)return blood()
         if (Ears.runs(context, model.id)) {
             if (blood()) return true
             // A generic failure observed while under pressure is retryable above,
@@ -94,7 +96,7 @@ internal object OwnSpeech {
 
     /** After a decode that failed: whether [model] can be tried once more, on transcribe.cpp. */
     fun otherwise(context: Context, model: Model): Boolean {
-        if (engine != Engine.Blood || model.engine == Engine.Blood || !holds(model)) return false
+        if (engine != Engine.Blood || model.engine == Engine.Blood || model.requiresBlood || !holds(model)) return false
         Ears.refuse(context, model.id)
         free()
         return true

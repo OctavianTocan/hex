@@ -29,6 +29,8 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
     /** Freya's Miskal runs on its own engine and Telegram's TinyASR on Blood STT; every other model could run on transcribe.cpp. */
     val engine = when (extension) { Ears.TINY -> Engine.Blood; "fry" -> Engine.Freya; else -> Engine.Transcribe }
     val store = ModelStore("own-$id", bytes, hash, url, extension, wifiFirst = true)
+    /** This independently verified GGUF uses the shipped Blood engine; the legacy Android loader is Parakeet-only. */
+    val requiresBlood get() = id == "GraniteSpeech5Q4KM"
 
     /** It writes nonsense, or English, unless it is told one language. */
     private val oneLanguage get() = id.startsWith("Cohere") || id.startsWith("Canary")

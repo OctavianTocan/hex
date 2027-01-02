@@ -59,7 +59,10 @@
     <string name="use_gigaamv3">Solo ruso. El archivo seleccionable más pequeño.</string>
     <string name="use_nbwhispermedium">Dictado en noruego con indicación de idioma.</string>
     <string name="use_kbwhispermedium">Dictado en sueco con indicación de idioma.</string>
-    <string name="use_granitespeech5">El archivo seleccionable más pequeño para inglés y español.</string>
+    <string name="use_granitespeech5">Variante multilingüe de Granite de mayor precisión, compatible con inglés y español.</string>
+    <string name="use_granitespeech5q4">Variante multilingüe de Granite más pequeña; requiere Blood STT. El conversor obtuvo un 5,39 % de error de palabra en inglés frente al 5,30 % de Q8 en la misma evaluación. H4X comprobó ejemplos sintéticos en inglés y español en un ordenador, no la precisión en el móvil ni el habla con idiomas mezclados. No devuelve el idioma detectado.</string>
+    <string name="granite_q4_no_hint">Reconoce los idiomas compatibles sin indicar uno; no devuelve el idioma detectado.</string>
+    <string name="granite_q4_ears_required">Este modelo necesita Blood STT. Activa Blood STT en Modelos o elige otro modelo si el motor no está disponible.</string>
     <string name="use_kirinki110m">Reconocimiento exclusivo de inglés. Descarga pequeña; escribe las muletillas tal como se dicen.</string>
     <string name="example_fast" formatted="false">v2.0 original · LibriSpeech test-clean en inglés 2,4 %. Conversión exacta sin verificar.</string>
     <string name="example_parakeetunifiedenglish" formatted="false">LibriSpeech test-clean en inglés · sin conexión 1,63 % (NVIDIA)</string>
