@@ -15,6 +15,7 @@ import ly.anoma.hex.own.Crashes.guard
 import ly.anoma.hex.speech.DictationEdit
 import ly.anoma.hex.speech.DictationEdits
 import ly.anoma.hex.speech.DictationText
+import ly.anoma.hex.speech.LetterCase
 import ly.anoma.hex.speech.Spoken
 import ly.anoma.hex.speech.SpokenText
 import ly.anoma.hex.typing.AdaptiveTouch
