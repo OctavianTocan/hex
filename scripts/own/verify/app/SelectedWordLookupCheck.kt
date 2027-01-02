@@ -11,7 +11,7 @@ internal object SelectedWordLookupCheck {
     @JvmStatic fun main(args:Array<String>){
         Build.VERSION.SDK_INT=36
         val typing=Typing(File(args[0]))
-        fun run(kind:Int,options:Int=0)=typing.Run(Typing.Way("lookup",true,false,36,null,emptyList(),"en"),"synthetic",9,kind=kind,options=options){localCurrency=false}
+        fun run(kind:Int,options:Int=0)=typing.Run(Typing.Way("lookup",true,false,36,null,emptyList(),"en"),"synthetic",9,kind=kind,options=options){localCurrency=false;autoCapitalize=false}
         val normal=InputType.TYPE_CLASS_TEXT
         val cases=listOf(
             Triple(normal,0,true),Triple(normal or InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,0,true),
