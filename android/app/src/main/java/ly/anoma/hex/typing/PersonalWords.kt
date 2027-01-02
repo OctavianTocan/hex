@@ -32,17 +32,10 @@ internal class PersonalWords(private val model: TypingModel, words: Collection<S
         for (word in words) {
             val lower = word.lowercase()
             if (lower.length !in 2..TypingWord.MAX_LENGTH || lower.any { !it.isLetter() && it != '\'' }) continue
-            // A single map lookup keeps the first valid spelling and avoids
-            // allocating/encoding the identical lowercase key a second time.
-            byCodes.computeIfAbsent(lower) {
-                val encoded = ByteArray(lower.length)
-                for ((i, c) in lower.withIndex()) {
-                    val code = model.code(c)
-                    if (code == 0) return@computeIfAbsent null
-                    encoded[i] = code.toByte()
-                }
-                Entry(encoded, word, lower)
-            }
+            val encoded = ByteArray(lower.length)
+            var ok = true
+            for ((i, c) in lower.withIndex()) { val code = model.code(c); if (code == 0) { ok = false; break }; encoded[i] = code.toByte() }
+            if (ok) byCodes.putIfAbsent(lower, Entry(encoded, word, lower))
         }
         val sorted = byCodes.values.sortedWith { a, b -> compare(a.codes, b.codes) }
         codes = Array(sorted.size) { sorted[it].codes }
