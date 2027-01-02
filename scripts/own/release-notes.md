@@ -1,2 +1,2 @@
-after: 29981648
-- Better: In Annotate, open the small recorder's controls, then hold the pen to draw and release to return to the app. A normal tap still toggles persistent ink. Live subtitles now fade after the words stop changing, without hiding the saved transcription.
+after: 29981659
+- New: Annotate can automatically upload its completed organized ZIP after one-time device enrollment. A verified public link stays available for 24 hours; one Copy prepares the link and message. Retry resumes verified chunks, and the original local ZIP remains safe. No H4X recording-size or total-storage cap.

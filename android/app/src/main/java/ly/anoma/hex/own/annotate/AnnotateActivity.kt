@@ -175,6 +175,8 @@ class AnnotateActivity : ComponentActivity() {
                     AnnotateShare.Failure.Size->R.string.annotate_link_size
                     AnnotateShare.Failure.Package->R.string.annotate_zip_failed
                     AnnotateShare.Failure.Paused->R.string.annotate_link_paused
+                    AnnotateShare.Failure.Credential->R.string.annotate_link_credential
+                    AnnotateShare.Failure.SessionExpired->R.string.annotate_link_session_expired
                     else->R.string.annotate_link_failed
                 })
                 else->stringResource(R.string.annotate_link_not_ready)
