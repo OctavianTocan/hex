@@ -1,6 +1,10 @@
 # Optional selected-photo contrast ordinary compiled QA
 
+## Exact candidate
+
 Exact requested candidate `7c63fb304cd91b3c50e506d6c5f01312c91f53a1`; ordinary unsigned APK build29980916 (`0.2.4-2027.01.02-0156`), predecessor live29980909 (`7b72a9b408d689d35bfeb2f913f4ec68fd26ab95`). No default change, permission, private photo/text use, network or new dependency. No compact activation or cloud endpoint.
+
+## Production checks
 
 - Ordinary cached unsigned `assembleOwn` passed Kotlin/Java, resources, R8, lintVital, package, 48 JNI/callback obligations and ZIP16KB alignment. Exact APK 335,431,941 bytes SHA256 `8851ad95f5ddfe1c0c63175294bd2ca453aebcca9c3a5b1f6ea31a2d9ada875a`, actual package com.octaviantocan.hex, min29 target36. Nine prior tracked paths, one absent new path, prior unsigned artifact/changelog and permanent canonical signer link restored/read back. Minimum remote available 1018.664GiB; unsigned QA only.
 - Actual candidate class jar `9b86bb8222faac7ecaf527b615b7d200177a445c8651b76117c780dab2ac6ce4`: 312 concrete compiled settings match independent written paths, types, choices/ranges/defaults, one retired mapping, ten manual exclusions; 230 themes and58 speech selector choices including Automatic (supported, not downloaded). 266 generated guide rows. Exact inventory SHA `5771205877d4942b660cdbe41ba308f1d0e6b44f87e5cb971fbd35f90cefe80e`, check `6213d46b942fa1f5422569e9ce925a05b18c8bcc224ff9a04d699b1938c4614b`.
