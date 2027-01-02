@@ -346,7 +346,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         decoder.personal?.shortcut(lookup(token))?.let {
             packTrace?.invoke(mapOf("personalShortcut" to 1L))
             val kind = if (allowFix(it)) Suggestion.Kind.Fix else Suggestion.Kind.Word
-            return listOf(typed,Ranked(Suggestion(it,kind),if (kind == Suggestion.Kind.Fix) -40.0 else 0.0))
+            return listOf(typed,Ranked(Suggestion(it,kind),if (kind == Suggestion.Kind.Fix) -40.0 else 0.0,protectedChoice=keepPrefix))
         }
         val fix = if (autocorrect && !standIn) replacement() else null
         val near = if (!autocorrect && nearWords && !standIn) replacement() else null
@@ -470,7 +470,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             val completion=continuationAllowed&&completesToken(text)&&knows(text)&&!blocked(text)
             val carryRank=if(completion)previousOffers.indexOfFirst{lookup(it).equals(lookup(text),true)}.takeIf{it>=0}?:Int.MAX_VALUE else Int.MAX_VALUE
             Ranked(slot,rank(slot,carried)-priority,text == near || key in alternatives,completion,carryRank,
-                protectedChoice=continuationAllowed&&(decoder.personal?.owns(text)==true||slot.pack))
+                protectedChoice=keepPrefix&&(decoder.personal?.owns(text)==true||slot.pack))
         }.sortedBy { it.cost }
         // Reserve a literal only for a neighboring reading that actually made
         // the shortlist. A third-place possibility cannot evict itself.

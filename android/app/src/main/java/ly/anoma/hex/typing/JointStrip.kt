@@ -18,7 +18,7 @@ internal class JointStrip private constructor(
             val limit = requests.firstOrNull { it.model === model }?.limit ?: return@flatMap emptyList()
             extra[model].orEmpty().filter { it.cost <= limit }.take(3).mapNotNull { choice ->
                 val slot = source.word.spellingSlot(choice.text) ?: return@mapNotNull null
-                TypingWord.Ranked(slot,choice.cost+source.penalty,alternative = true)
+                TypingWord.Ranked(slot,choice.cost+source.penalty,alternative = true,protectedChoice=source.word.decoder.personal?.owns(slot.text)==true)
             }
         }
         return merge(typed,candidates + added)
