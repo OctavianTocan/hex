@@ -1,2 +1,2 @@
-after: 29980994
-- New: other apps can read aloud with the voices downloaded in h4x, which Android lists as a speech engine. Download one under Read aloud › Read-aloud voices first. This has not been tried on a phone yet.
+after: 29981338
+- Better: Share local analytics now includes enabled typing statistics, retained word counts and exact correction history in one reviewed ZIP. Its preview and manifest state which switches are on and whether actual words are included. Individual aggregate diagnostics stay text-free.

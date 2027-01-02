@@ -203,8 +203,14 @@ internal object LocalHistory {
         } catch (_: Exception) { false }
     }
 
-    /** One zip with every history in [pages], exactly as reviewed, and [about], which says what is in it. */
-    suspend fun bundle(pages: List<Page>, about: String, destination: () -> OutputStream?) =
+    /** A cleared history invalidates a prepared combined review, just as a live export's generation check does. */
+    suspend fun matchesReview(pages:List<Page>)=withContext(io) {
+        pages.all{it.generation==generation[it.kind.code]}
+    }
+
+    /** One zip with every history in [pages] and optional already frozen stats files,
+     * and [about], which says exactly what is in it. Caller stages the complete ZIP privately. */
+    suspend fun bundle(pages: List<Page>, about: String, additional:List<File> = emptyList(), destination: () -> OutputStream?) =
         withContext(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 ZipOutputStream(requireNotNull(destination()).buffered()).use { zip ->
@@ -215,6 +221,11 @@ internal object LocalHistory {
                     for (page in pages) {
                         zip.putNextEntry(ZipEntry(page.kind.export))
                         write(page, writer); writer.flush()
+                        zip.closeEntry()
+                    }
+                    for(file in additional) {
+                        zip.putNextEntry(ZipEntry(file.name))
+                        file.inputStream().buffered().use{it.copyTo(zip)}
                         zip.closeEntry()
                     }
                 }

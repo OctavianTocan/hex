@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipFile
+import kotlinx.coroutines.CancellationException
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,10 +38,13 @@ internal object AnalyticsCopy {
 
     /** Removes copies older than an hour, or [all]. Younger ones may still be read by the app they were shared with. */
     fun clean(context: Context, all: Boolean = false) {
-        folder(context).listFiles().orEmpty().filter { all || System.currentTimeMillis() - it.lastModified() > KEEP_MS }.forEach { it.delete() }
+        folder(context).listFiles().orEmpty().filter { all || System.currentTimeMillis() - it.lastModified() > KEEP_MS }.forEach {
+            // Only our private export staging directories can hold unfinished section files.
+            if(it.isDirectory&&it.name.startsWith("review-"))it.deleteRecursively()else it.delete()
+        }
     }
 
-    fun about(context: Context, pages: List<LocalHistory.Page>): String {
+    fun about(context: Context, pages: List<LocalHistory.Page>,stats:TypingStats.ShareSnapshot): String {
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
         return buildString {
             appendLine("h4x local analytics, shared by hand. One JSON object per line, oldest first.")
@@ -63,17 +73,96 @@ internal object AnalyticsCopy {
             appendLine("Inline phrase lineage distinguishes request, eligibility, model response, actual draw and terminal including never-shown candidates. Local context metrics count observed rows/recall/alternatives, actual gate rejection and rank-floor rejection, not text or model correctness. Superseded context work stops at candidate boundaries.")
             appendLine("Grammar lineage links an eligible live or manual check to worker phases, model termination/cancellation, proposal and actual underline/card draw events. Applies/undos require the existing editor readback; ignores are explicit choices. Repeated suggestion refreshes coalesced for the same ongoing edit are counted separately. Stopped generations are not crashes; offers/draws are not distinct mistakes or accuracy.")
             appendLine("Dictation lineage joins an originally eligible explicit take to microphone/prepare, actual decode terminal, stop cause, exact preview and tail/full work, verified editor readback or dispatch-only/recovery/review. No speech text, audio samples, editor ID or content is exported; decoded is not transcription accuracy or successful insertion. Canceled and interrupted captures are distinct.")
-            appendLine("Not included: typed or spoken words, audio, tap positions, app names, profile names.")
+            appendLine()
+            appendLine("Additional local typing history; switch states when this copy was prepared:")
+            appendLine("Collect local stats: ${if(stats.choice.stats)"on" else "off"}; local word counts: ${if(stats.choice.words)"on" else "off"}; exact correction history: ${if(stats.choice.details)"on" else "off"}.")
+            for(section in stats.sections)when(section.kind){
+                TypingStats.ShareKind.Stats->appendLine("typing-stats.json: ${section.rows} numerical/fixed-category tally rows, up to 365 days; same format as the individual aggregate export.")
+                TypingStats.ShareKind.Words->appendLine("typing-word-counts.json: ${section.rows} retained normalized word/spelling-change count entries, up to 365 days under the existing daily retention limits.")
+                TypingStats.ShareKind.Exact->appendLine("correction-details.json: ${section.rows} bounded correction/learning events and ${section.exactWords} exact-case word count entries. Up to 30 days, 8,000 events and the existing 1,200 most frequent exact word counts; same format as the individual exact export.")
+            }
+            appendLine("Actual word strings included in this ZIP: ${if(stats.containsWords)"YES — anyone with the copy can read them." else "NO."}")
+            appendLine("The ordinary performance and correction JSONL and aggregate stats remain text-free. Only explicitly opted-in local word/correction sections can contain word strings; protected, private and no-personalized-learning fields remain excluded.")
+            appendLine("Not included: full field text, spoken audio, tap positions, app names or profile names. Crash reports are separate.")
         }
     }
 
-    /** Null when the copy could not be written whole. */
-    suspend fun make(context: Context, pages: List<LocalHistory.Page>): File? {
-        // A name of its own, so an app still reading an earlier copy never sees it change.
-        val file = File(folder(context).apply { mkdirs() }, "h4x-analytics-${System.currentTimeMillis()}.zip")
-        if (LocalHistory.bundle(pages, about(context, pages)) { file.outputStream() }) return file
-        file.delete()
-        return null
+    /** Counts and choices belong to exactly this completed private ZIP. The same bytes are used for Save and Share. */
+    data class Review(val file:File,val pages:List<LocalHistory.Page>,val stats:TypingStats.ShareSnapshot)
+    sealed interface Preparation {
+        data class Ready(val review:Review):Preparation
+        data object Empty:Preparation
+        data object Failed:Preparation
+        data object Changed:Preparation
+    }
+    fun manifest(pages:List<LocalHistory.Page>,stats:TypingStats.ShareSnapshot)=JSONObject()
+        .put("format",2).put("includesActualWords",stats.containsWords)
+        .put("typingStatsOptIn",stats.choice.stats).put("wordCountsOptIn",stats.choice.words)
+        .put("exactCorrectionHistoryOptIn",stats.choice.details)
+        .put("files",JSONArray().apply{
+            pages.forEach{put(JSONObject().put("name",it.kind.export).put("events",it.count).put("containsWords",false))}
+            stats.sections.forEach{section->put(JSONObject().put("name",section.kind.filename)
+                .put(if(section.kind==TypingStats.ShareKind.Exact)"events" else "rows",section.rows)
+                .put("containsWords",section.containsWords).apply{
+                    if(section.kind==TypingStats.ShareKind.Exact)put("exactWordCounts",section.exactWords)
+                })}
+        }).toString(2)
+
+    suspend fun valid(review:Review):Boolean=review.file.isFile&&LocalHistory.matchesReview(review.pages)&&
+        TypingStats.matchesShare(review.stats.choice)&&review.file.isFile
+
+    /** Build the whole ZIP in app-private cache before the contents preview. A
+     * source read/serialization failure never opens a chooser or destination. */
+    suspend fun prepare(context:Context):Preparation=withContext(Dispatchers.IO) {
+        var stage:File?=null
+        var output:File?=null
+        var keep=false
+        try {
+            val root=folder(context).apply{mkdirs()}
+            val work=Files.createTempDirectory(root.toPath(),"review-").toFile();stage=work
+            val pages=LocalHistory.Kind.entries.map{LocalHistory.page(it)?:return@withContext Preparation.Failed}.filter{it.count>0}
+            val selection=TypingStats.shareChoice()
+            val stats=TypingStats.shareSnapshot(work)?:return@withContext if(TypingStats.matchesShare(selection))Preparation.Failed else Preparation.Changed
+            if(!TypingStats.matchesShare(stats.choice)||!LocalHistory.matchesReview(pages))return@withContext Preparation.Changed
+            if(pages.isEmpty()&&!stats.hasData)return@withContext Preparation.Empty
+            val details=File(work,"manifest.json").apply{writeText(manifest(pages,stats),Charsets.UTF_8)}
+            val extra=listOf(details)+stats.sections.map{File(work,it.kind.filename)}
+            val file=File.createTempFile("h4x-analytics-", ".zip",root);output=file
+            if(!LocalHistory.bundle(pages,about(context,pages,stats),extra){file.outputStream()})return@withContext Preparation.Failed
+            // The archive must have its complete central directory and every selected file.
+            val expected=listOf("README.txt")+pages.map{it.kind.export}+extra.map{it.name}
+            ZipFile(file).use{zip->check(zip.entries().asSequence().map{it.name}.toList()==expected)}
+            val review=Review(file,pages,stats)
+            if(!valid(review))return@withContext Preparation.Changed
+            keep=true
+            Preparation.Ready(review)
+        }catch(cancel:CancellationException){throw cancel}
+        catch(_:Exception){Preparation.Failed}
+        finally{stage?.deleteRecursively();if(!keep)output?.delete()}
+    }
+
+    /** ACTION_CREATE_DOCUMENT creates a new file, not an overwrite. Remove only
+     * that newly created incomplete output if the provider permits it. */
+    private fun clearIncomplete(context:Context,uri:Uri):Boolean=runCatching{
+        DocumentsContract.isDocumentUri(context,uri)&&DocumentsContract.deleteDocument(context.contentResolver,uri)
+    }.getOrDefault(false)
+
+    suspend fun save(context:Context,review:Review,uri:Uri):Int=withContext(Dispatchers.IO){
+        val current=valid(review)
+        try {
+            if(!current)return@withContext if(clearIncomplete(context,uri))R.string.review_again else R.string.share_incomplete
+            val written=runCatching{
+                val expected=review.file.length()
+                requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use{out->
+                    review.file.inputStream().buffered().use{input->check(input.copyTo(out)==expected)}
+                }
+            }.isSuccess
+            if(written)R.string.trace_saved else if(clearIncomplete(context,uri))R.string.share_failed else R.string.share_incomplete
+        }finally{review.file.delete()}
+    }
+
+    suspend fun discardDestination(context:Context,uri:Uri):Int=withContext(Dispatchers.IO){
+        if(clearIncomplete(context,uri))R.string.review_again else R.string.share_incomplete
     }
 
     fun offer(context: Context, file: File) {
@@ -85,69 +174,85 @@ internal object AnalyticsCopy {
     }
 }
 
-/** Says exactly what a shared copy holds, then hands it to Android's share sheet or saves it where the person chooses. */
+/** Says exactly what the frozen private ZIP holds before offering it to another app or a chosen document provider. */
 @Composable
 internal fun ShareCard(changed: Int) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pages by remember { mutableStateOf<List<LocalHistory.Page>?>(null) }
-    var saving by remember { mutableStateOf<List<LocalHistory.Page>?>(null) }
+    var review by remember { mutableStateOf<AnalyticsCopy.Review?>(null) }
+    var saving by remember { mutableStateOf<AnalyticsCopy.Review?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember(changed) { mutableIntStateOf(0) }
+    fun closeReview(){review?.file?.delete();review=null}
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val chosen = saving
         saving = null
-        // Recreated while the picker was open: never save something that was not shown.
-        if (uri != null && chosen == null) status = R.string.review_again
-        if (uri != null && chosen != null) {
-            busy = true
-            scope.launch {
-                val written = LocalHistory.bundle(chosen, AnalyticsCopy.about(context, chosen)) { context.contentResolver.openOutputStream(uri, "wt") }
-                status = if (written) R.string.trace_saved else R.string.share_failed
-                busy = false
+        if(uri==null)chosen?.file?.delete()
+        else {
+            busy=true
+            scope.launch{
+                status=if(chosen==null)AnalyticsCopy.discardDestination(context,uri)else AnalyticsCopy.save(context,chosen,uri)
+                busy=false
             }
         }
     }
     Card {
         Entry(stringResource(R.string.share_analytics), stringResource(R.string.share_analytics_note), action = {
-            if (!busy) {
-                busy = true
+            if (!busy&&saving==null&&review==null) {
+                busy = true;status=0
                 scope.launch {
-                    val found = LocalHistory.Kind.entries.mapNotNull { LocalHistory.page(it) }
-                    if (found.any { it.count > 0 }) pages = found.filter { it.count > 0 } else status = R.string.share_nothing
+                    when(val result=AnalyticsCopy.prepare(context)){
+                        is AnalyticsCopy.Preparation.Ready->review=result.review
+                        AnalyticsCopy.Preparation.Empty->status=R.string.share_nothing
+                        AnalyticsCopy.Preparation.Failed->status=R.string.share_failed
+                        AnalyticsCopy.Preparation.Changed->status=R.string.review_again
+                    }
                     busy = false
                 }
             }
         })
+        if(busy)Label(stringResource(R.string.share_preparing),size=14,muted=true,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
         if (status != 0) Label(stringResource(status), size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     }
-    pages?.let { shown ->
-        Dialog(onDismissRequest = { pages = null }) {
+    review?.let { shown ->
+        Dialog(onDismissRequest = ::closeReview) {
             Card {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
                     Label(stringResource(R.string.share_analytics), size = 18)
-                    for (page in shown) Label(stringResource(R.string.share_file, page.kind.export, page.count), size = 14, lines = Int.MAX_VALUE)
+                    for (page in shown.pages) Label(stringResource(R.string.share_file, page.kind.export, page.count), size = 14, lines = Int.MAX_VALUE)
+                    val stats=shown.stats
+                    @Composable fun state(on:Boolean)=stringResource(if(on)R.string.choice_on else R.string.choice_off)
+                    Label(stringResource(R.string.share_stats_choices,state(stats.choice.stats),state(stats.choice.words),state(stats.choice.details)),size=14,lines=Int.MAX_VALUE)
+                    for(section in stats.sections)Label(when(section.kind){
+                        TypingStats.ShareKind.Stats->stringResource(R.string.share_stats_file,section.kind.filename,section.rows)
+                        TypingStats.ShareKind.Words->stringResource(R.string.share_words_file,section.kind.filename,section.rows)
+                        TypingStats.ShareKind.Exact->stringResource(R.string.share_exact_file,section.kind.filename,section.rows,section.exactWords)
+                    },size=14,lines=Int.MAX_VALUE)
+                    Label(stringResource(if(stats.containsWords)R.string.share_word_warning else R.string.share_no_words),size=15,weight=androidx.compose.ui.text.font.FontWeight.Medium,lines=Int.MAX_VALUE)
                     Label(stringResource(R.string.share_contents), size = 14, lines = Int.MAX_VALUE)
                     Action(stringResource(R.string.share_choose)) {
                         if (!busy) {
-                            busy = true
-                            pages = null
+                            busy = true;review=null
                             scope.launch {
-                                val file = AnalyticsCopy.make(context, shown)
-                                status = if (file != null && runCatching { AnalyticsCopy.offer(context, file) }.isSuccess) 0 else R.string.share_failed
-                                busy = false
+                                status=if(!AnalyticsCopy.valid(shown)){shown.file.delete();R.string.review_again}
+                                else if(runCatching{AnalyticsCopy.offer(context,shown.file)}.isSuccess)0
+                                else {shown.file.delete();R.string.share_failed}
+                                busy=false
                             }
                         }
                     }
                     Action(stringResource(R.string.share_save)) {
                         saving = shown
-                        pages = null
-                        if (runCatching { save.launch("h4x-analytics.zip") }.isFailure) { saving = null; status = R.string.share_failed }
+                        review = null
+                        if (runCatching { save.launch("h4x-analytics.zip") }.isFailure) {
+                            saving = null;shown.file.delete();status=R.string.share_failed
+                        }
                     }
-                    Action(stringResource(R.string.home_cancel)) { pages = null }
+                    Action(stringResource(R.string.home_cancel)) { closeReview() }
                 }
             }
         }
     }
+    DisposableEffect(Unit){onDispose{review?.file?.delete();saving?.file?.delete()}}
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { AnalyticsCopy.clean(context) } }
 }
